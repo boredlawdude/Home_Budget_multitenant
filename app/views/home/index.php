@@ -4,7 +4,73 @@
   $prevMonth = $month === 1 ? 12 : $month - 1;
   $nextYear  = $month === 12 ? $year + 1 : $year;
   $nextMonth = $month === 12 ? 1 : $month + 1;
+
+  $chartRows = array_slice($categorySpending ?? [], 0, 12);
+  $chartMax = 0.0;
+  foreach ($chartRows as $row) {
+    $chartMax = max($chartMax, (float)($row['spent'] ?? 0), (float)($row['budgeted'] ?? 0));
+  }
+  $chartMax = $chartMax > 0 ? $chartMax : 1.0;
 ?>
+
+<style>
+  .budget-chart-grid {
+    display: grid;
+    gap: 0.85rem;
+  }
+  .budget-chart-row {
+    display: grid;
+    grid-template-columns: 170px 1fr auto;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .budget-chart-name {
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .budget-chart-bars {
+    display: grid;
+    gap: 0.25rem;
+  }
+  .budget-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #eceff3;
+    overflow: hidden;
+    position: relative;
+  }
+  .budget-bar {
+    height: 100%;
+    border-radius: 999px;
+  }
+  .budget-bar-spent-over {
+    background: #dc3545 !important;
+  }
+  .budget-bar-label {
+    font-size: 0.68rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-top: 0.05rem;
+  }
+  .budget-chart-amount {
+    font-size: 0.74rem;
+    white-space: nowrap;
+    color: #6c757d;
+  }
+  @media (max-width: 991px) {
+    .budget-chart-row {
+      grid-template-columns: 1fr;
+      gap: 0.35rem;
+    }
+    .budget-chart-amount {
+      justify-self: start;
+    }
+  }
+</style>
 
 <!-- Month selector -->
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -64,6 +130,48 @@
            class="btn btn-outline-secondary btn-sm py-0 px-2">Edit Budget</a>
       </div>
       <div class="card-body pb-2">
+        <div class="d-flex gap-3 align-items-center small text-muted mb-3">
+          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#6c757d;display:inline-block;"></span> Budget</span>
+          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#198754;display:inline-block;"></span> Spent</span>
+          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#dc3545;display:inline-block;"></span> Over Budget</span>
+        </div>
+
+        <?php if ($chartRows): ?>
+          <div class="budget-chart-grid mb-4">
+            <?php foreach ($chartRows as $cat):
+                $budgeted = (float)$cat['budgeted'];
+                $spent    = (float)$cat['spent'];
+              $budgetWidth = $budgeted > 0 ? round(($budgeted / $chartMax) * 100, 2) : 0;
+              $spentWidth  = $spent > 0 ? round(($spent / $chartMax) * 100, 2) : 0;
+                $isOver = $budgeted > 0 && $spent > $budgeted;
+            ?>
+            <div class="budget-chart-row">
+              <div class="budget-chart-name d-flex align-items-center gap-1">
+                <span style="width:10px;height:10px;border-radius:50%;background:<?= h($cat['color']) ?>;flex-shrink:0;"></span>
+                <span title="<?= h($cat['category_name']) ?>"><?= h($cat['category_name']) ?></span>
+              </div>
+              <div class="budget-chart-bars">
+                <div>
+                  <div class="budget-track">
+                    <div class="budget-bar" style="width:<?= $budgetWidth ?>%;background:#6c757d;"></div>
+                  </div>
+                  <div class="budget-bar-label">Budget</div>
+                </div>
+                <div>
+                  <div class="budget-track">
+                    <div class="budget-bar <?= $isOver ? 'budget-bar-spent-over' : '' ?>" style="width:<?= $spentWidth ?>%;background:<?= h($cat['color'] ?: '#198754') ?>;"></div>
+                  </div>
+                  <div class="budget-bar-label">Spent</div>
+                </div>
+              </div>
+              <div class="budget-chart-amount text-end">
+                <?= h(money($spent)) ?> / <?= h(money($budgeted)) ?>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
+
         <?php if (!$categorySpending): ?>
           <p class="text-muted small mb-0">No expenses recorded yet.</p>
         <?php endif; ?>

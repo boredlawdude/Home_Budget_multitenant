@@ -55,8 +55,8 @@ final class HomeController
                AND b.year = ? AND b.month = ?
              WHERE c.category_type = 'expense'
                AND c.is_active = 1
-               AND (COALESCE(SUM(t.amount), 0) > 0 OR COALESCE(b.budgeted_amount, 0) > 0)
              GROUP BY c.category_id, c.category_name, c.color, b.budgeted_amount
+            HAVING COALESCE(SUM(t.amount), 0) > 0 OR COALESCE(b.budgeted_amount, 0) > 0
              ORDER BY spent DESC
         ");
         $catStmt->execute([$start, $end, $year, $month]);

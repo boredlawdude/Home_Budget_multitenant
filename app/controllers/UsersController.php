@@ -141,6 +141,99 @@ final class UsersController
         redirect('/index.php?page=admin_settings&saved=1');
     }
 
+    // ── Import Rules Admin ──────────────────────────────────────────────
+    public function importRules(): void
+    {
+        require_admin();
+
+        $catJson = (string)(get_system_setting('import_learning_category_map', '{}') ?? '{}');
+        $merJson = (string)(get_system_setting('import_learning_merchant_map', '{}') ?? '{}');
+
+        $catRaw = json_decode($catJson, true);
+        $merRaw = json_decode($merJson, true);
+
+        $categories = $this->pdo->query(
+            "SELECT category_id, category_name, category_type FROM categories WHERE is_active = 1 ORDER BY category_name"
+        )->fetchAll();
+        $catById = [];
+        foreach ($categories as $c) {
+            $catById[(int)$c['category_id']] = $c;
+        }
+
+        $catRules = [];
+        if (is_array($catRaw)) {
+            foreach ($catRaw as $key => $catId) {
+                [$type, $importLabel] = explode('|', $key, 2) + ['', ''];
+                $catRules[] = [
+                    'key'          => (string)$key,
+                    'import_label' => (string)$importLabel,
+                    'type'         => (string)$type,
+                    'category_id'  => (int)$catId,
+                    'category_name' => (string)($catById[(int)$catId]['category_name'] ?? '(deleted)'),
+                ];
+            }
+        }
+
+        $merRules = [];
+        if (is_array($merRaw)) {
+            foreach ($merRaw as $key => $catId) {
+                [$type, $merchant] = explode('|', $key, 2) + ['', ''];
+                $merRules[] = [
+                    'key'          => (string)$key,
+                    'merchant'     => (string)$merchant,
+                    'type'         => (string)$type,
+                    'category_id'  => (int)$catId,
+                    'category_name' => (string)($catById[(int)$catId]['category_name'] ?? '(deleted)'),
+                ];
+            }
+        }
+
+        usort($catRules, fn($a, $b) => strcasecmp($a['import_label'], $b['import_label']));
+        usort($merRules, fn($a, $b) => strcasecmp($a['merchant'], $b['merchant']));
+
+        $pageTitle = 'Import Category Rules';
+        require APP_ROOT . '/app/views/admin/import_rules.php';
+    }
+
+    public function importRulesDelete(): void
+    {
+        require_admin();
+        require_csrf();
+
+        $ruleType = trim((string)($_POST['rule_type'] ?? ''));
+        $key      = (string)($_POST['rule_key'] ?? '');
+
+        if (!in_array($ruleType, ['merchant', 'import_category'], true) || $key === '') {
+            redirect('/index.php?page=admin_import_rules&error=Invalid+rule');
+        }
+
+        $settingKey = $ruleType === 'merchant' ? 'import_learning_merchant_map' : 'import_learning_category_map';
+        $json = (string)(get_system_setting($settingKey, '{}') ?? '{}');
+        $map  = json_decode($json, true);
+        if (is_array($map)) {
+            unset($map[$key]);
+            set_system_setting($settingKey, json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}');
+        }
+
+        redirect('/index.php?page=admin_import_rules&saved=1');
+    }
+
+    public function importRulesClear(): void
+    {
+        require_admin();
+        require_csrf();
+
+        $which = trim((string)($_POST['which'] ?? 'all'));
+        if ($which === 'merchant' || $which === 'all') {
+            set_system_setting('import_learning_merchant_map', '{}');
+        }
+        if ($which === 'import_category' || $which === 'all') {
+            set_system_setting('import_learning_category_map', '{}');
+        }
+
+        redirect('/index.php?page=admin_import_rules&saved=1');
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────
     private function extractFields(): array
     {

@@ -77,8 +77,8 @@ final class CategoriesController
 
         $id = (int)($_POST['category_id'] ?? 0);
         if ($id > 0) {
-            // Soft-delete only: existing transactions keep their category reference
-            $this->pdo->prepare("UPDATE categories SET is_active = 0 WHERE category_id = ?")->execute([$id]);
+            // Hard delete; related monthly budgets cascade and transaction category_id becomes NULL.
+            $this->pdo->prepare("DELETE FROM categories WHERE category_id = ?")->execute([$id]);
         }
         redirect('/index.php?page=admin_categories');
     }

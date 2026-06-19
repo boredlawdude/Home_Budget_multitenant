@@ -40,18 +40,15 @@ final class BudgetController
         $stmt->execute([$year, $month, $start, $end]);
         $budgetRows = $stmt->fetchAll();
 
-        $totalBudgeted = array_sum(array_column(
-            array_filter($budgetRows, fn($r) => $r['category_type'] === 'expense'),
-            'budgeted'
-        ));
-        $totalSpent    = array_sum(array_column(
-            array_filter($budgetRows, fn($r) => $r['category_type'] === 'expense'),
-            'spent'
-        ));
-        $totalIncome   = array_sum(array_column(
-            array_filter($budgetRows, fn($r) => $r['category_type'] === 'income'),
-            'spent'
-        ));
+        $expenseRows = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'expense'));
+        $incomeRows  = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'income'));
+
+        $totalExpenseBudgeted = array_sum(array_column($expenseRows, 'budgeted'));
+        $totalExpenseSpent    = array_sum(array_column($expenseRows, 'spent'));
+        $totalIncomeBudgeted  = array_sum(array_column($incomeRows, 'budgeted'));
+        $totalIncomeActual    = array_sum(array_column($incomeRows, 'spent'));
+        $netBudgeted         = $totalIncomeBudgeted - $totalExpenseBudgeted;
+        $netActual           = $totalIncomeActual - $totalExpenseSpent;
 
         $pageTitle = 'Budget – ' . month_name($month) . ' ' . $year;
         require APP_ROOT . '/app/views/budget/index.php';

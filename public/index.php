@@ -39,6 +39,30 @@ switch ($page) {
         $transactions->create();
         break;
 
+    case 'transactions_import':
+        $transactions->importForm();
+        break;
+
+    case 'transactions_import_preview':
+        $transactions->importPreview();
+        break;
+
+    case 'transactions_import_commit':
+        $transactions->importCommit();
+        break;
+
+    case 'transactions_import_store':
+        $transactions->importStore();
+        break;
+
+    case 'transactions_duplicates':
+        $transactions->duplicates();
+        break;
+
+    case 'transactions_duplicates_delete':
+        $transactions->duplicatesDelete();
+        break;
+
     case 'transactions_store':
         $transactions->store();
         break;
@@ -49,6 +73,10 @@ switch ($page) {
 
     case 'transactions_update':
         $transactions->update();
+        break;
+
+    case 'transactions_update_category':
+        $transactions->updateCategoryInline();
         break;
 
     case 'transactions_delete':
@@ -142,5 +170,18 @@ switch ($page) {
 
     case 'admin_settings_save':
         $users->saveSettings();
+        break;
+
+    // ── Admin: Import Rules ────────────────────────────────────────
+    case 'admin_import_rules':
+        $users->importRules();
+        break;
+
+    case 'admin_import_rules_delete':
+        $users->importRulesDelete();
+        break;
+
+    case 'admin_import_rules_clear':
+        $users->importRulesClear();
         break;
 }

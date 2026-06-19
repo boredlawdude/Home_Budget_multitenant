@@ -89,10 +89,10 @@
           <td></td><td></td><td></td>
           <td>
             <form method="post" action="<?= BASE_PATH ?>/index.php?page=admin_categories_delete"
-                  onsubmit="return confirm('Archive this category?')">
+                  onsubmit="return confirm('Delete this category permanently? Existing transactions will keep amounts but lose this category label.')">
               <input type="hidden" name="csrf_token"    value="<?= h(csrf_token()) ?>">
               <input type="hidden" name="category_id"   value="<?= (int)$cat['category_id'] ?>">
-              <button type="submit" class="btn btn-outline-danger btn-sm">Archive</button>
+              <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
             </form>
           </td>
         </tr>

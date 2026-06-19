@@ -1,14 +1,47 @@
 <?php require APP_ROOT . '/app/views/layouts/header.php'; ?>
+<?php
+  $categoriesByType = ['income' => [], 'expense' => []];
+  foreach ($allCategories as $cat) {
+    $t = (string)($cat['category_type'] ?? '');
+    if (isset($categoriesByType[$t])) {
+      $categoriesByType[$t][] = $cat;
+    }
+  }
+  foreach ($categoriesByType as $t => $list) {
+    usort($list, fn($a, $b) => strcasecmp((string)$a['category_name'], (string)$b['category_name']));
+    $categoriesByType[$t] = $list;
+  }
+?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h1 class="h4 mb-0">Transactions</h1>
-  <a href="<?= BASE_PATH ?>/index.php?page=transactions_create" class="btn btn-success btn-sm">
-    <i class="bi bi-plus-circle"></i> Add Transaction
-  </a>
+  <div class="d-flex gap-2">
+    <a href="<?= BASE_PATH ?>/index.php?page=transactions_import" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-upload"></i> Import
+    </a>
+    <a href="<?= BASE_PATH ?>/index.php?page=transactions_duplicates" class="btn btn-outline-warning btn-sm">
+      <i class="bi bi-copy"></i> Duplicates
+    </a>
+    <a href="<?= BASE_PATH ?>/index.php?page=transactions_create" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle"></i> Add Transaction
+    </a>
+  </div>
 </div>
 
 <?php if (!empty($_GET['saved'])): ?>
   <div class="alert alert-success alert-dismissible">Saved. <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+<?php endif; ?>
+<?php if (isset($_GET['imported'])): ?>
+  <div class="alert alert-success alert-dismissible">
+    Import complete. Imported <?= (int)($_GET['imported'] ?? 0) ?> row(s), skipped <?= (int)($_GET['skipped'] ?? 0) ?>.
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+<?php endif; ?>
+<?php if (isset($_GET['deleted'])): ?>
+  <div class="alert alert-success alert-dismissible">
+    Deleted <?= (int)($_GET['deleted'] ?? 0) ?> duplicate transaction(s).
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
 <?php endif; ?>
 
 <!-- ── Filters ──────────────────────────────────────────────────────── -->
@@ -136,12 +169,24 @@
           </td>
           <td class="small"><?= h($t['account_name']) ?></td>
           <td>
-            <?php if ($t['category_name']): ?>
-              <span class="badge rounded-pill"
-                    style="background:<?= h($t['category_color'] ?? '#6c757d') ?>22;color:<?= h($t['category_color'] ?? '#6c757d') ?>;border:1px solid <?= h($t['category_color'] ?? '#6c757d') ?>44">
-                <?= h($t['category_name']) ?>
-              </span>
-            <?php else: ?>—<?php endif; ?>
+            <?php if ($t['type'] === 'transfer'): ?>
+              <span class="text-muted">—</span>
+            <?php else: ?>
+              <div class="d-flex align-items-center gap-2">
+                <select class="form-select form-select-sm tx-category-select"
+                        style="min-width:170px"
+                        data-tid="<?= (int)$t['transaction_id'] ?>"
+                        data-prev="<?= (int)($t['category_id'] ?? 0) ?>">
+                  <option value="">Uncategorized</option>
+                  <?php foreach ($categoriesByType[$t['type']] ?? [] as $cat): ?>
+                    <option value="<?= (int)$cat['category_id'] ?>" <?= (int)($t['category_id'] ?? 0) === (int)$cat['category_id'] ? 'selected' : '' ?>>
+                      <?= h($cat['category_name']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <span class="tx-cat-status small text-muted" data-tid="<?= (int)$t['transaction_id'] ?>"></span>
+              </div>
+            <?php endif; ?>
           </td>
           <td>
             <?php if ($t['paid_by_name']): ?>
@@ -179,5 +224,66 @@
     </table>
   </div>
 </div>
+
+<script>
+const TX_CATEGORY_ENDPOINT = '<?= BASE_PATH ?>/index.php?page=transactions_update_category';
+const TX_CSRF_TOKEN = '<?= h(csrf_token()) ?>';
+
+document.querySelectorAll('.tx-category-select').forEach((selectEl) => {
+  selectEl.addEventListener('change', async () => {
+    const tid = selectEl.dataset.tid;
+    const prev = selectEl.dataset.prev || '';
+    const statusEl = document.querySelector('.tx-cat-status[data-tid="' + tid + '"]');
+
+    if (statusEl) {
+      statusEl.textContent = 'Saving...';
+      statusEl.className = 'tx-cat-status small text-muted';
+    }
+
+    selectEl.disabled = true;
+    try {
+      const params = new URLSearchParams();
+      params.set('transaction_id', tid);
+      params.set('category_id', selectEl.value);
+      params.set('csrf_token', TX_CSRF_TOKEN);
+
+      const res = await fetch(TX_CATEGORY_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'Accept': 'application/json'
+        },
+        body: params.toString()
+      });
+
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (e) {
+        data = {};
+      }
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Failed to update category');
+      }
+
+      selectEl.dataset.prev = selectEl.value;
+      if (statusEl) {
+        statusEl.textContent = 'Saved';
+        statusEl.className = 'tx-cat-status small text-success';
+        setTimeout(() => { statusEl.textContent = ''; }, 1200);
+      }
+    } catch (err) {
+      selectEl.value = prev;
+      if (statusEl) {
+        statusEl.textContent = (err && err.message) ? err.message : 'Save failed';
+        statusEl.className = 'tx-cat-status small text-danger';
+      }
+    } finally {
+      selectEl.disabled = false;
+    }
+  });
+});
+</script>
 
 <?php require APP_ROOT . '/app/views/layouts/footer.php'; ?>

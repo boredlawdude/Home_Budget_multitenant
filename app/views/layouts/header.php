@@ -72,6 +72,8 @@
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="<?= BASE_PATH ?>/index.php?page=admin_settings">
               <i class="bi bi-gear me-1"></i> Settings</a></li>
+            <li><a class="dropdown-item" href="<?= BASE_PATH ?>/index.php?page=admin_import_rules">
+              <i class="bi bi-brain me-1"></i> Import Rules</a></li>
           </ul>
         </li>
         <?php endif; ?>
