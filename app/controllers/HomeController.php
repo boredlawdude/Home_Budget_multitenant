@@ -10,6 +10,9 @@ final class HomeController
     public function index(): void
     {
         require_login();
+        $this->ensureAnnualBudgetsTable();
+        $this->ensureAnnualBudgetFixedColumn();
+        $this->ensureExcludeFromBudgetColumn();
 
         $year  = (int)($_GET['year']  ?? date('Y'));
         $month = (int)($_GET['month'] ?? date('n'));
@@ -17,6 +20,7 @@ final class HomeController
 
         $start = sprintf('%04d-%02d-01', $year, $month);
         $end   = date('Y-m-t', strtotime($start));
+        $yearStart = sprintf('%04d-01-01', $year);
 
         // ── Income this month ──────────────────────────────────────────
         $incomeStmt = $this->pdo->prepare("
@@ -43,24 +47,72 @@ final class HomeController
             SELECT c.category_id,
                    c.category_name,
                    c.color,
-                   COALESCE(SUM(t.amount), 0) AS spent,
+                   c.category_type,
+                                     COALESCE(c.annual_budget_fixed, 0) AS annual_budget_fixed,
+                                     COALESCE(SUM(CASE WHEN t.transaction_date BETWEEN ? AND ? THEN t.amount ELSE 0 END), 0) AS spent,
+                                     COALESCE(SUM(CASE WHEN t.transaction_date BETWEEN ? AND ? THEN t.amount ELSE 0 END), 0) AS ytd_spent,
+                   COALESCE(a.annual_amount, 0) AS annual_budget,
                    COALESCE(b.budgeted_amount, 0) AS budgeted
               FROM categories c
          LEFT JOIN transactions t
                 ON t.category_id = c.category_id
                AND t.type = 'expense'
-               AND t.transaction_date BETWEEN ? AND ?
+             AND t.transaction_date BETWEEN ? AND ?
+         LEFT JOIN annual_budgets a
+                ON a.category_id = c.category_id
+               AND a.year = ?
          LEFT JOIN monthly_budgets b
                 ON b.category_id = c.category_id
                AND b.year = ? AND b.month = ?
-             WHERE c.category_type = 'expense'
-               AND c.is_active = 1
-             GROUP BY c.category_id, c.category_name, c.color, b.budgeted_amount
+                         WHERE c.category_type = 'expense'
+                             AND c.is_active = 1
+                             AND COALESCE(c.exclude_from_budget, 0) = 0
+               GROUP BY c.category_id, c.category_name, c.color, c.category_type, c.annual_budget_fixed, a.annual_amount, b.budgeted_amount
             HAVING COALESCE(SUM(t.amount), 0) > 0 OR COALESCE(b.budgeted_amount, 0) > 0
              ORDER BY spent DESC
         ");
-        $catStmt->execute([$start, $end, $year, $month]);
+        $catStmt->execute([$start, $end, $yearStart, $end, $yearStart, $end, $year, $year, $month]);
         $categorySpending = $catStmt->fetchAll();
+
+        foreach ($categorySpending as &$cat) {
+            $annual = (float)($cat['annual_budget'] ?? 0);
+            $annualBudgetFixed = (int)($cat['annual_budget_fixed'] ?? 0) === 1;
+            $spent = (float)($cat['spent'] ?? 0);
+            $ytdSpent = (float)($cat['ytd_spent'] ?? 0);
+            $monthlyBase = 0.0;
+            $carryIn = 0.0;
+            $assigned = (float)($cat['budgeted'] ?? 0);
+            $carryOut = $assigned - $spent;
+            $projectedYearEnd = $month > 0 ? ($ytdSpent / $month) * 12 : 0.0;
+            $projectedVariance = 0.0;
+
+            if ($annual > 0) {
+                $monthlyBase = $annual / 12;
+                $carryIn = (($month - 1) * $monthlyBase) - max(0, $ytdSpent - $spent);
+                $assigned = $monthlyBase + $carryIn;
+                $carryOut = ($month * $monthlyBase) - $ytdSpent;
+                $projectedYearEnd = $annualBudgetFixed ? $annual : max($projectedYearEnd, $annual);
+                $projectedVariance = $annual - $projectedYearEnd;
+            }
+
+            $cat['monthly_base'] = $monthlyBase;
+            $cat['carry_in'] = $carryIn;
+            $cat['assigned_budget'] = $assigned;
+            $cat['carry_out'] = $carryOut;
+            $cat['projected_year_end'] = $projectedYearEnd;
+            $cat['projected_variance'] = $projectedVariance;
+            $cat['budgeted'] = $assigned;
+        }
+        unset($cat);
+
+        $categorySpending = array_values(array_filter($categorySpending, function (array $cat): bool {
+            $name = strtolower(trim((string)($cat['category_name'] ?? '')));
+            if ($name !== '' && (str_contains($name, 'transfer') || str_contains($name, 'transfers'))) {
+                return false;
+            }
+
+            return (float)($cat['spent'] ?? 0) > 0 || (float)($cat['budgeted'] ?? 0) > 0;
+        }));
 
         // ── Spending by person ─────────────────────────────────────────
         $personStmt = $this->pdo->prepare("
@@ -132,5 +184,47 @@ final class HomeController
         $net = $totalIncome - $totalExpenses;
         $pageTitle = 'Dashboard';
         require APP_ROOT . '/app/views/home/index.php';
+    }
+
+    public function instructions(): void
+    {
+        require_login();
+
+        $pageTitle = 'Instructions';
+        require APP_ROOT . '/app/views/home/instructions.php';
+    }
+
+    private function ensureAnnualBudgetsTable(): void
+    {
+        $this->pdo->exec("
+            CREATE TABLE IF NOT EXISTS annual_budgets (
+                annual_budget_id INT AUTO_INCREMENT PRIMARY KEY,
+                year             SMALLINT NOT NULL,
+                category_id      INT      NOT NULL,
+                annual_amount    DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                UNIQUE KEY uk_annual_budget (year, category_id),
+                FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE CASCADE
+            )
+        ");
+    }
+
+    private function ensureAnnualBudgetFixedColumn(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'annual_budget_fixed'");
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $this->pdo->exec("ALTER TABLE categories ADD COLUMN annual_budget_fixed TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active");
+    }
+
+    private function ensureExcludeFromBudgetColumn(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_budget'");
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0 AFTER annual_budget_fixed");
     }
 }

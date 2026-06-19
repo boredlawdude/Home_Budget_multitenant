@@ -30,6 +30,10 @@ switch ($page) {
         $home->index();
         break;
 
+    case 'instructions':
+        $home->instructions();
+        break;
+
     // ── Transactions ───────────────────────────────────────────────
     case 'transactions':
         $transactions->index();
@@ -113,8 +117,16 @@ switch ($page) {
         $budget->index();
         break;
 
+    case 'budget_annual':
+        $budget->annual();
+        break;
+
     case 'budget_save':
         $budget->save();
+        break;
+
+    case 'budget_annual_save':
+        $budget->annualSave();
         break;
 
     case 'budget_copy_previous':

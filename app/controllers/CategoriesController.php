@@ -10,6 +10,7 @@ final class CategoriesController
     public function index(): void
     {
         require_admin();
+        $this->ensureBudgetCategoryColumns();
         $categories = $this->pdo->query(
             "SELECT * FROM categories ORDER BY category_type DESC, sort_order, category_name"
         )->fetchAll();
@@ -21,11 +22,14 @@ final class CategoriesController
     {
         require_admin();
         require_csrf();
+        $this->ensureBudgetCategoryColumns();
 
         $name  = trim((string)($_POST['category_name'] ?? ''));
         $type  = trim((string)($_POST['category_type'] ?? 'expense'));
         $color = trim((string)($_POST['color']         ?? '#6c757d'));
         $sort  = (int)($_POST['sort_order'] ?? 0);
+        $fixed = isset($_POST['annual_budget_fixed']) ? 1 : 0;
+        $exclude = isset($_POST['exclude_from_budget']) ? 1 : 0;
 
         if ($name === '') {
             redirect('/index.php?page=admin_categories&error=Name+required');
@@ -35,8 +39,8 @@ final class CategoriesController
         }
 
         $this->pdo->prepare(
-            "INSERT INTO categories (category_name, category_type, color, sort_order) VALUES (?,?,?,?)"
-        )->execute([$name, $type, $color, $sort]);
+            "INSERT INTO categories (category_name, category_type, color, sort_order, annual_budget_fixed, exclude_from_budget) VALUES (?,?,?,?,?,?)"
+        )->execute([$name, $type, $color, $sort, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0]);
 
         redirect('/index.php?page=admin_categories&saved=1');
     }
@@ -45,6 +49,7 @@ final class CategoriesController
     {
         require_admin();
         require_csrf();
+        $this->ensureBudgetCategoryColumns();
 
         $id    = (int)($_POST['category_id']   ?? 0);
         $name  = trim((string)($_POST['category_name'] ?? ''));
@@ -52,6 +57,8 @@ final class CategoriesController
         $color = trim((string)($_POST['color']         ?? '#6c757d'));
         $sort  = (int)($_POST['sort_order'] ?? 0);
         $active = isset($_POST['is_active']) ? 1 : 0;
+        $fixed = isset($_POST['annual_budget_fixed']) ? 1 : 0;
+        $exclude = isset($_POST['exclude_from_budget']) ? 1 : 0;
 
         if ($id <= 0 || $name === '') {
             redirect('/index.php?page=admin_categories&error=Invalid+data');
@@ -63,9 +70,11 @@ final class CategoriesController
                 category_type = ?,
                 color         = ?,
                 sort_order    = ?,
-                is_active     = ?
+                is_active     = ?,
+                annual_budget_fixed = ?,
+                exclude_from_budget = ?
             WHERE category_id = ?
-        ")->execute([$name, $type, $color, $sort, $active, $id]);
+        ")->execute([$name, $type, $color, $sort, $active, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0, $id]);
 
         redirect('/index.php?page=admin_categories&saved=1');
     }
@@ -81,5 +90,18 @@ final class CategoriesController
             $this->pdo->prepare("DELETE FROM categories WHERE category_id = ?")->execute([$id]);
         }
         redirect('/index.php?page=admin_categories');
+    }
+
+    private function ensureBudgetCategoryColumns(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'annual_budget_fixed'");
+        if (!$stmt->fetch()) {
+            $this->pdo->exec("ALTER TABLE categories ADD COLUMN annual_budget_fixed TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active");
+        }
+
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_budget'");
+        if (!$stmt->fetch()) {
+            $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0 AFTER annual_budget_fixed");
+        }
     }
 }

@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS categories (
     color         VARCHAR(7)   NOT NULL DEFAULT '#6c757d',
     sort_order    INT  NOT NULL DEFAULT 0,
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
+    annual_budget_fixed TINYINT(1) NOT NULL DEFAULT 0,
+    exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0,
     created_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -78,6 +80,16 @@ CREATE TABLE IF NOT EXISTS monthly_budgets (
     category_id     INT      NOT NULL,
     budgeted_amount DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     UNIQUE KEY uk_budget (year, month, category_id),
+    FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE CASCADE
+);
+
+-- ── Annual budget targets (with monthly carryover support) ───────
+CREATE TABLE IF NOT EXISTS annual_budgets (
+    annual_budget_id INT AUTO_INCREMENT PRIMARY KEY,
+    year             SMALLINT NOT NULL,
+    category_id      INT      NOT NULL,
+    annual_amount    DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    UNIQUE KEY uk_annual_budget (year, category_id),
     FOREIGN KEY (category_id) REFERENCES categories(category_id) ON DELETE CASCADE
 );
 

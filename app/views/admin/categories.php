@@ -37,6 +37,18 @@
         <input type="number" name="sort_order" class="form-control form-control-sm" value="50" min="0">
       </div>
       <div class="col-sm-2">
+        <div class="form-check mt-4 pt-2">
+          <input class="form-check-input" type="checkbox" name="annual_budget_fixed" id="add_annual_budget_fixed" value="1">
+          <label class="form-check-label small" for="add_annual_budget_fixed">Fixed annual item</label>
+        </div>
+      </div>
+      <div class="col-sm-2">
+        <div class="form-check mt-4 pt-2">
+          <input class="form-check-input" type="checkbox" name="exclude_from_budget" id="add_exclude_from_budget" value="1">
+          <label class="form-check-label small" for="add_exclude_from_budget">Exclude from budget</label>
+        </div>
+      </div>
+      <div class="col-sm-2">
         <button type="submit" class="btn btn-success btn-sm w-100">Add Category</button>
       </div>
     </form>
@@ -55,6 +67,8 @@
           <th>Name</th>
           <th style="width:80px">Color</th>
           <th style="width:80px">Sort</th>
+          <th style="width:120px">Fixed EOY</th>
+          <th style="width:140px">Exclude Budget</th>
           <th style="width:80px">Active</th>
           <th style="width:120px"></th>
         </tr>
@@ -79,6 +93,21 @@
                      value="<?= h($cat['color']) ?>" style="width:50px">
               <input type="number" name="sort_order"     class="form-control form-control-sm"
                      value="<?= (int)$cat['sort_order'] ?>" style="width:70px">
+              <?php if ($catType === 'expense'): ?>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" name="annual_budget_fixed" id="fixed_<?= (int)$cat['category_id'] ?>" value="1"
+                       <?= !empty($cat['annual_budget_fixed']) ? 'checked' : '' ?>>
+                <label class="form-check-label small" for="fixed_<?= (int)$cat['category_id'] ?>">Fixed</label>
+              </div>
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" name="exclude_from_budget" id="exclude_<?= (int)$cat['category_id'] ?>" value="1"
+                       <?= !empty($cat['exclude_from_budget']) ? 'checked' : '' ?>>
+                <label class="form-check-label small" for="exclude_<?= (int)$cat['category_id'] ?>">Exclude</label>
+              </div>
+              <?php else: ?>
+              <div style="width:52px"></div>
+              <div style="width:62px"></div>
+              <?php endif; ?>
               <div class="form-check mb-0">
                 <input class="form-check-input" type="checkbox" name="is_active" id="active_<?= (int)$cat['category_id'] ?>" value="1"
                        <?= $cat['is_active'] ? 'checked' : '' ?>>
@@ -86,7 +115,7 @@
               <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
             </form>
           </td>
-          <td></td><td></td><td></td>
+          <td></td><td></td><td></td><td></td><td></td>
           <td>
             <form method="post" action="<?= BASE_PATH ?>/index.php?page=admin_categories_delete"
                   onsubmit="return confirm('Delete this category permanently? Existing transactions will keep amounts but lose this category label.')">
@@ -98,7 +127,7 @@
         </tr>
         <?php endforeach; ?>
         <?php if (!$hasRows): ?>
-          <tr><td colspan="6" class="text-center text-muted py-2">None yet.</td></tr>
+          <tr><td colspan="8" class="text-center text-muted py-2">None yet.</td></tr>
         <?php endif; ?>
       </tbody>
     </table>

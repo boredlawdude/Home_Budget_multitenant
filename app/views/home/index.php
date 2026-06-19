@@ -5,69 +5,132 @@
   $nextYear  = $month === 12 ? $year + 1 : $year;
   $nextMonth = $month === 12 ? 1 : $month + 1;
 
-  $chartRows = array_slice($categorySpending ?? [], 0, 12);
-  $chartMax = 0.0;
-  foreach ($chartRows as $row) {
-    $chartMax = max($chartMax, (float)($row['spent'] ?? 0), (float)($row['budgeted'] ?? 0));
-  }
-  $chartMax = $chartMax > 0 ? $chartMax : 1.0;
+  $actualPieRows = array_values(array_filter($categorySpending ?? [], fn($r) => (float)($r['spent'] ?? 0) > 0));
+  usort($actualPieRows, fn($a, $b) => (float)$b['spent'] <=> (float)$a['spent']);
+  $actualPieRows = array_slice($actualPieRows, 0, 10);
+
+  $budgetPieRows = array_values(array_filter($categorySpending ?? [], fn($r) => (float)($r['budgeted'] ?? 0) > 0));
+  usort($budgetPieRows, fn($a, $b) => (float)$b['budgeted'] <=> (float)$a['budgeted']);
+  $budgetPieRows = array_slice($budgetPieRows, 0, 10);
+
+  $projectedPieRows = array_values(array_filter($categorySpending ?? [], fn($r) => (float)($r['projected_year_end'] ?? 0) > 0));
+  usort($projectedPieRows, fn($a, $b) => (float)$b['projected_year_end'] <=> (float)$a['projected_year_end']);
+  $projectedPieRows = array_slice($projectedPieRows, 0, 10);
+
+  $rowUrl = fn($r) => BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&category=' . (int)$r['category_id'];
+
+  $actualPieData = [
+    'labels' => array_map(fn($r) => (string)$r['category_name'], $actualPieRows),
+    'values' => array_map(fn($r) => (float)$r['spent'], $actualPieRows),
+    'colors' => array_map(fn($r) => (string)($r['color'] ?: '#6c757d'), $actualPieRows),
+    'urls'   => array_map($rowUrl, $actualPieRows),
+  ];
+  $actualPieData['total'] = array_sum($actualPieData['values']);
+
+  $budgetPieData = [
+    'labels' => array_map(fn($r) => (string)$r['category_name'], $budgetPieRows),
+    'values' => array_map(fn($r) => (float)$r['budgeted'], $budgetPieRows),
+    'colors' => array_map(fn($r) => (string)($r['color'] ?: '#6c757d'), $budgetPieRows),
+    'urls'   => array_map($rowUrl, $budgetPieRows),
+  ];
+  $budgetPieData['total'] = array_sum($budgetPieData['values']);
+
+  $projectedPieData = [
+    'labels' => array_map(fn($r) => (string)$r['category_name'], $projectedPieRows),
+    'values' => array_map(fn($r) => (float)$r['projected_year_end'], $projectedPieRows),
+    'colors' => array_map(fn($r) => (string)($r['color'] ?: '#6c757d'), $projectedPieRows),
+    'urls'   => array_map($rowUrl, $projectedPieRows),
+  ];
+  $projectedPieData['total'] = array_sum($projectedPieData['values']);
 ?>
 
 <style>
-  .budget-chart-grid {
+  .pie-wrap {
     display: grid;
-    gap: 0.85rem;
+    grid-template-columns: 220px 1fr;
+    gap: 1rem;
+    align-items: start;
   }
-  .budget-chart-row {
-    display: grid;
-    grid-template-columns: 170px 1fr auto;
+  .pie-chart {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: #e9ecef;
+    position: relative;
+  }
+  .pie-chart::after {
+    content: '';
+    position: absolute;
+    inset: 24%;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px #f0f1f3;
+  }
+  .pie-center-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
+    justify-content: center;
+    z-index: 1;
+    flex-direction: column;
+    font-size: 0.75rem;
+    color: #6c757d;
   }
-  .budget-chart-name {
+  .pie-total {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: #212529;
+  }
+  .pie-legend {
+    max-height: 230px;
+    overflow: auto;
+  }
+  .pie-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     font-size: 0.78rem;
-    font-weight: 600;
+    margin-bottom: 0.35rem;
+    text-decoration: none;
+    color: inherit;
+    padding: 0.2rem 0.3rem;
+    border-radius: 0.35rem;
+  }
+  .pie-item:hover {
+    background: #f8f9fa;
+  }
+  .pie-item-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+  .pie-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .pie-label {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    max-width: 180px;
   }
-  .budget-chart-bars {
-    display: grid;
-    gap: 0.25rem;
-  }
-  .budget-track {
-    height: 10px;
-    border-radius: 999px;
-    background: #eceff3;
-    overflow: hidden;
-    position: relative;
-  }
-  .budget-bar {
-    height: 100%;
-    border-radius: 999px;
-  }
-  .budget-bar-spent-over {
-    background: #dc3545 !important;
-  }
-  .budget-bar-label {
-    font-size: 0.68rem;
-    color: #6c757d;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    margin-top: 0.05rem;
-  }
-  .budget-chart-amount {
-    font-size: 0.74rem;
+  .pie-item-value {
     white-space: nowrap;
     color: #6c757d;
   }
   @media (max-width: 991px) {
-    .budget-chart-row {
+    .pie-wrap {
       grid-template-columns: 1fr;
-      gap: 0.35rem;
     }
-    .budget-chart-amount {
-      justify-self: start;
+    .pie-chart {
+      width: 180px;
+      height: 180px;
+      margin: 0 auto;
     }
   }
 </style>
@@ -130,47 +193,25 @@
            class="btn btn-outline-secondary btn-sm py-0 px-2">Edit Budget</a>
       </div>
       <div class="card-body pb-2">
-        <div class="d-flex gap-3 align-items-center small text-muted mb-3">
-          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#6c757d;display:inline-block;"></span> Budget</span>
-          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#198754;display:inline-block;"></span> Spent</span>
-          <span class="d-inline-flex align-items-center gap-1"><span style="width:10px;height:10px;border-radius:50%;background:#dc3545;display:inline-block;"></span> Over Budget</span>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Pie mode switch">
+            <button type="button" class="btn btn-outline-secondary active" data-pie-mode="actual">Actual (Top 10)</button>
+            <button type="button" class="btn btn-outline-secondary" data-pie-mode="budget">Assigned (Top 10)</button>
+            <button type="button" class="btn btn-outline-secondary" data-pie-mode="projected">Projected (Top 10)</button>
+          </div>
+          <span id="pieChartTitle" class="small text-muted">Actual Expense Distribution</span>
         </div>
 
-        <?php if ($chartRows): ?>
-          <div class="budget-chart-grid mb-4">
-            <?php foreach ($chartRows as $cat):
-                $budgeted = (float)$cat['budgeted'];
-                $spent    = (float)$cat['spent'];
-              $budgetWidth = $budgeted > 0 ? round(($budgeted / $chartMax) * 100, 2) : 0;
-              $spentWidth  = $spent > 0 ? round(($spent / $chartMax) * 100, 2) : 0;
-                $isOver = $budgeted > 0 && $spent > $budgeted;
-            ?>
-            <div class="budget-chart-row">
-              <div class="budget-chart-name d-flex align-items-center gap-1">
-                <span style="width:10px;height:10px;border-radius:50%;background:<?= h($cat['color']) ?>;flex-shrink:0;"></span>
-                <span title="<?= h($cat['category_name']) ?>"><?= h($cat['category_name']) ?></span>
-              </div>
-              <div class="budget-chart-bars">
-                <div>
-                  <div class="budget-track">
-                    <div class="budget-bar" style="width:<?= $budgetWidth ?>%;background:#6c757d;"></div>
-                  </div>
-                  <div class="budget-bar-label">Budget</div>
-                </div>
-                <div>
-                  <div class="budget-track">
-                    <div class="budget-bar <?= $isOver ? 'budget-bar-spent-over' : '' ?>" style="width:<?= $spentWidth ?>%;background:<?= h($cat['color'] ?: '#198754') ?>;"></div>
-                  </div>
-                  <div class="budget-bar-label">Spent</div>
-                </div>
-              </div>
-              <div class="budget-chart-amount text-end">
-                <?= h(money($spent)) ?> / <?= h(money($budgeted)) ?>
-              </div>
+        <div class="pie-wrap mb-4" id="dashboardPieWrap">
+          <div class="pie-chart" id="dashboardPieChart">
+            <div class="pie-center-text">
+              <div id="pieCenterLabel">Actual</div>
+              <div id="pieCenterTotal" class="pie-total">$0.00</div>
             </div>
-            <?php endforeach; ?>
           </div>
-        <?php endif; ?>
+
+          <div class="pie-legend" id="dashboardPieLegend"></div>
+        </div>
 
         <?php if (!$categorySpending): ?>
           <p class="text-muted small mb-0">No expenses recorded yet.</p>
@@ -178,6 +219,9 @@
         <?php foreach ($categorySpending as $cat):
               $budgeted = (float)$cat['budgeted'];
               $spent    = (float)$cat['spent'];
+            $annual   = (float)($cat['annual_budget'] ?? 0);
+            $projectedYearEnd = (float)($cat['projected_year_end'] ?? 0);
+            $projectedVariance = (float)($cat['projected_variance'] ?? 0);
               $pct      = $budgeted > 0 ? min(100, round($spent / $budgeted * 100)) : 0;
               $over     = $budgeted > 0 && $spent > $budgeted;
         ?>
@@ -190,7 +234,7 @@
             <span class="small <?= $over ? 'text-danger fw-semibold' : 'text-muted' ?>">
               <?= h(money($spent)) ?>
               <?php if ($budgeted > 0): ?>
-                / <?= h(money($budgeted)) ?>
+                / <?= h(money($budgeted)) ?> assigned
                 <?php if ($over): ?> <span class="badge bg-danger" style="font-size:.6rem">OVER</span><?php endif; ?>
               <?php endif; ?>
             </span>
@@ -200,6 +244,14 @@
             <div class="progress-bar <?= $over ? 'bg-danger' : 'bg-success' ?>"
                  style="width:<?= $pct ?>%;background-color:<?= h($cat['color']) ?> !important;opacity:<?= $over ? '1' : '.8' ?>"></div>
           </div>
+          <?php if ($annual > 0): ?>
+          <div class="d-flex justify-content-between mt-1">
+            <div class="text-muted" style="font-size:.7rem">Projected year-end: <?= h(money($projectedYearEnd)) ?> / <?= h(money($annual)) ?></div>
+            <div class="<?= $projectedVariance < 0 ? 'text-danger' : 'text-muted' ?>" style="font-size:.7rem">
+              <?= h(money(abs($projectedVariance))) ?> <?= $projectedVariance < 0 ? 'over' : 'left' ?>
+            </div>
+          </div>
+          <?php endif; ?>
           <?php else: ?>
           <div class="progress" style="height:8px">
             <div class="progress-bar bg-secondary opacity-25" style="width:100%"></div>
@@ -317,5 +369,82 @@
     </table>
   </div>
 </div>
+
+<script>
+(function () {
+  var pieDatasets = {
+    actual: <?= json_encode($actualPieData, JSON_UNESCAPED_SLASHES) ?>,
+    budget: <?= json_encode($budgetPieData, JSON_UNESCAPED_SLASHES) ?>,
+    projected: <?= json_encode($projectedPieData, JSON_UNESCAPED_SLASHES) ?>
+  };
+
+  var pieChart = document.getElementById('dashboardPieChart');
+  var pieLegend = document.getElementById('dashboardPieLegend');
+  var pieTitle = document.getElementById('pieChartTitle');
+  var pieCenterLabel = document.getElementById('pieCenterLabel');
+  var pieCenterTotal = document.getElementById('pieCenterTotal');
+  var modeButtons = document.querySelectorAll('[data-pie-mode]');
+
+  function money(value) {
+    return '$' + Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function renderPie(mode) {
+    var ds = pieDatasets[mode] || { labels: [], values: [], colors: [], total: 0 };
+    var labels = ds.labels || [];
+    var values = ds.values || [];
+    var colors = ds.colors || [];
+    var urls = ds.urls || [];
+    var total = Number(ds.total || 0);
+
+    if (!labels.length || total <= 0) {
+      pieChart.style.background = '#e9ecef';
+      pieLegend.innerHTML = '<div class="small text-muted">No data available for this view.</div>';
+      pieCenterLabel.textContent = mode === 'budget' ? 'Assigned' : (mode === 'projected' ? 'Projected' : 'Actual');
+      pieCenterTotal.textContent = '$0.00';
+      return;
+    }
+
+    var current = 0;
+    var slices = [];
+    var legendHtml = '';
+
+    for (var i = 0; i < values.length; i++) {
+      var value = Number(values[i] || 0);
+      var pct = total > 0 ? (value / total) * 100 : 0;
+      var start = current;
+      var end = current + pct;
+      var color = colors[i] || '#6c757d';
+      var url = urls[i] || '#';
+      slices.push(color + ' ' + start.toFixed(2) + '% ' + end.toFixed(2) + '%');
+      current = end;
+
+      legendHtml += '<a class="pie-item" href="' + url + '">'
+        + '<div class="pie-item-name"><span class="pie-dot" style="background:' + color + ';"></span>'
+        + '<span class="pie-label" title="' + labels[i] + '">' + labels[i] + '</span></div>'
+        + '<span class="pie-item-value">' + money(value) + ' (' + pct.toFixed(1) + '%)</span>'
+        + '</a>';
+    }
+
+    pieChart.style.background = 'conic-gradient(' + slices.join(', ') + ')';
+    pieLegend.innerHTML = legendHtml;
+    pieCenterLabel.textContent = mode === 'budget' ? 'Assigned' : (mode === 'projected' ? 'Projected' : 'Actual');
+    pieCenterTotal.textContent = money(total);
+    pieTitle.textContent = mode === 'budget'
+      ? 'Assigned Monthly Budget Distribution'
+      : (mode === 'projected' ? 'Projected Year-End Distribution' : 'Actual Expense Distribution');
+  }
+
+  modeButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      modeButtons.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      renderPie(btn.getAttribute('data-pie-mode'));
+    });
+  });
+
+  renderPie('actual');
+})();
+</script>
 
 <?php require APP_ROOT . '/app/views/layouts/footer.php'; ?>

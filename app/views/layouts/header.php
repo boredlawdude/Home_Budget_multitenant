@@ -54,9 +54,15 @@
           </a>
         </li>
         <li class="nav-item">
-          <a class="nav-link<?= (($_GET['page'] ?? '') === 'budget') ? ' fw-semibold' : '' ?>"
+          <a class="nav-link<?= in_array(($_GET['page'] ?? ''), ['budget', 'budget_annual'], true) ? ' fw-semibold' : '' ?>"
              href="<?= BASE_PATH ?>/index.php?page=budget">
             <i class="bi bi-calendar3"></i> Budget
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link<?= (($_GET['page'] ?? '') === 'instructions') ? ' fw-semibold' : '' ?>"
+             href="<?= BASE_PATH ?>/index.php?page=instructions">
+            <i class="bi bi-journal-text"></i> Instructions
           </a>
         </li>
         <?php if (is_admin()): ?>
