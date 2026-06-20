@@ -5,6 +5,8 @@
   $prevMonth = $month === 1 ? 12 : $month - 1;
   $nextYear  = $month === 12 ? $year + 1 : $year;
   $nextMonth = $month === 12 ? 1 : $month + 1;
+  $incomeTransactionsUrl = BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&type=income';
+  $expenseTransactionsUrl = BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&type=expense';
 
   $incomeBudgetTotal = 0.0;
   $incomeActualTotal = 0.0;
@@ -75,16 +77,20 @@
 <!-- ── Summary cards ──────────────────────────────────────────────── -->
 <div class="row g-3 mb-4">
   <div class="col-sm-4">
-    <div class="card border-0 shadow-sm text-center py-2">
-      <div class="small text-muted text-uppercase fw-semibold">Budgeted Income</div>
-      <div class="h5 mb-0 text-success"><?= h(money($totalIncomeBudgeted)) ?></div>
-    </div>
+    <a href="<?= h($incomeTransactionsUrl) ?>" class="text-decoration-none d-block h-100">
+      <div class="card border-0 shadow-sm text-center py-2 h-100">
+        <div class="small text-muted text-uppercase fw-semibold">Budgeted Income</div>
+        <div class="h5 mb-0 text-success"><?= h(money($totalIncomeBudgeted)) ?></div>
+      </div>
+    </a>
   </div>
   <div class="col-sm-4">
-    <div class="card border-0 shadow-sm text-center py-2">
-      <div class="small text-muted text-uppercase fw-semibold">Budgeted Expenses</div>
-      <div class="h5 mb-0 text-danger"><?= h(money($totalExpenseBudgeted)) ?></div>
-    </div>
+    <a href="<?= h($expenseTransactionsUrl) ?>" class="text-decoration-none d-block h-100">
+      <div class="card border-0 shadow-sm text-center py-2 h-100">
+        <div class="small text-muted text-uppercase fw-semibold">Budgeted Expenses</div>
+        <div class="h5 mb-0 text-danger"><?= h(money($totalExpenseBudgeted)) ?></div>
+      </div>
+    </a>
   </div>
   <div class="col-sm-4">
     <div class="card border-0 shadow-sm text-center py-2">
@@ -96,16 +102,20 @@
     </div>
   </div>
   <div class="col-sm-6">
-    <div class="card border-0 shadow-sm text-center py-2">
-      <div class="small text-muted text-uppercase fw-semibold">Actual Income</div>
-      <div class="h5 mb-0 text-success"><?= h(money($totalIncomeActual)) ?></div>
-    </div>
+    <a href="<?= h($incomeTransactionsUrl) ?>" class="text-decoration-none d-block h-100">
+      <div class="card border-0 shadow-sm text-center py-2 h-100">
+        <div class="small text-muted text-uppercase fw-semibold">Actual Income</div>
+        <div class="h5 mb-0 text-success"><?= h(money($totalIncomeActual)) ?></div>
+      </div>
+    </a>
   </div>
   <div class="col-sm-6">
-    <div class="card border-0 shadow-sm text-center py-2">
-      <div class="small text-muted text-uppercase fw-semibold">Actual Expenses</div>
-      <div class="h5 mb-0 text-danger"><?= h(money($totalExpenseSpent)) ?></div>
-    </div>
+    <a href="<?= h($expenseTransactionsUrl) ?>" class="text-decoration-none d-block h-100">
+      <div class="card border-0 shadow-sm text-center py-2 h-100">
+        <div class="small text-muted text-uppercase fw-semibold">Actual Expenses</div>
+        <div class="h5 mb-0 text-danger"><?= h(money($totalExpenseSpent)) ?></div>
+      </div>
+    </a>
   </div>
   <div class="col-sm-4">
     <div class="card border-0 shadow-sm text-center py-2">
