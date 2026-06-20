@@ -35,6 +35,36 @@ SET @sql = IF(
           FROM information_schema.COLUMNS
          WHERE TABLE_SCHEMA = @db_name
            AND TABLE_NAME = 'categories'
+           AND COLUMN_NAME = 'exclude_from_expense'
+    ),
+    'SELECT ''exclude_from_expense already exists''',
+    'ALTER TABLE categories ADD COLUMN exclude_from_expense TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_income'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    EXISTS(
+        SELECT 1
+          FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = @db_name
+           AND TABLE_NAME = 'categories'
+           AND COLUMN_NAME = 'exclude_from_income'
+    ),
+    'SELECT ''exclude_from_income already exists''',
+    'ALTER TABLE categories ADD COLUMN exclude_from_income TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_budget'
+);
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @sql = IF(
+    EXISTS(
+        SELECT 1
+          FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = @db_name
+           AND TABLE_NAME = 'categories'
            AND COLUMN_NAME = 'exclude_from_budget'
     ),
     'SELECT ''exclude_from_budget already exists''',

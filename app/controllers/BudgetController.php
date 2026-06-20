@@ -13,14 +13,16 @@ final class BudgetController
         $this->ensureAnnualBudgetsTable();
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
+        $this->ensureExcludeFromIncomeColumn();
+            $this->ensureExcludeFromExpenseColumn();
 
         $year  = (int)($_GET['year']  ?? date('Y'));
         $month = (int)($_GET['month'] ?? date('n'));
         $month = max(1, min(12, $month));
 
         $budgetRows = $this->budgetRowsForMonth($year, $month);
-        $expenseRows = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'expense'));
-        $incomeRows  = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'income'));
+        $expenseRows = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'expense' && (int)($r['exclude_from_expense'] ?? 0) === 0));
+        $incomeRows  = array_values(array_filter($budgetRows, fn($r) => $r['category_type'] === 'income' && (int)($r['exclude_from_income'] ?? 0) === 0));
 
         $totalExpenseBudgeted = array_sum(array_map(fn($r) => (float)($r['assigned_budget'] ?? 0), $expenseRows));
         $totalExpenseSpent    = array_sum(array_column($expenseRows, 'spent'));
@@ -42,6 +44,7 @@ final class BudgetController
         $this->ensureAnnualBudgetsTable();
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
+        $this->ensureExcludeFromIncomeColumn();
 
         $year = isset($_GET['year']) ? (int)$_GET['year'] : (int)($_SESSION['budget_annual_year'] ?? date('Y'));
         $year = $year > 0 ? $year : (int)date('Y');
@@ -175,6 +178,7 @@ final class BudgetController
                    c.category_type,
                    c.color,
                    COALESCE(c.annual_budget_fixed, 0) AS annual_budget_fixed,
+                    COALESCE(c.exclude_from_expense, 0) AS exclude_from_expense,
                    COALESCE(a.annual_amount, 0) AS annual_budget
               FROM categories c
          LEFT JOIN annual_budgets a
@@ -182,6 +186,7 @@ final class BudgetController
                AND a.year = ?
                          WHERE c.is_active = 1
                              AND COALESCE(c.exclude_from_budget, 0) = 0
+                            AND COALESCE(c.exclude_from_expense, 0) = 0
           ORDER BY c.category_type DESC, c.sort_order, c.category_name
         ");
         $stmt->execute([$year]);
@@ -200,6 +205,8 @@ final class BudgetController
                    c.category_type,
                    c.color,
                    COALESCE(c.annual_budget_fixed, 0) AS annual_budget_fixed,
+                   COALESCE(c.exclude_from_income, 0) AS exclude_from_income,
+                   COALESCE(c.exclude_from_expense, 0) AS exclude_from_expense,
                    COALESCE(a.annual_amount, 0)   AS annual_budget,
                    COALESCE(b.budgeted_amount, 0) AS budgeted,
                    COALESCE(SUM(CASE WHEN t.transaction_date BETWEEN ? AND ? THEN t.amount ELSE 0 END), 0) AS spent,
@@ -217,7 +224,8 @@ final class BudgetController
                AND t.transaction_date BETWEEN ? AND ?
                          WHERE c.is_active = 1
                              AND COALESCE(c.exclude_from_budget, 0) = 0
-               GROUP BY c.category_id, c.category_name, c.category_type, c.color, c.annual_budget_fixed, a.annual_amount, b.budgeted_amount
+                                                         AND COALESCE(c.exclude_from_expense, 0) = 0
+                             GROUP BY c.category_id, c.category_name, c.category_type, c.color, c.annual_budget_fixed, c.exclude_from_income, c.exclude_from_expense, a.annual_amount, b.budgeted_amount
              ORDER BY c.category_type DESC, c.sort_order, c.category_name
         ");
         $stmt->execute([$start, $end, $yearStart, $end, $year, $year, $month, $yearStart, $end]);
@@ -227,6 +235,8 @@ final class BudgetController
             $categoryType = (string)$row['category_type'];
             $annualBudget = (float)$row['annual_budget'];
             $annualBudgetFixed = (int)($row['annual_budget_fixed'] ?? 0) === 1;
+            $row['exclude_from_income'] = (int)($row['exclude_from_income'] ?? 0);
+            $row['exclude_from_expense'] = (int)($row['exclude_from_expense'] ?? 0);
             $monthlyBudget = (float)$row['budgeted'];
             $spent = (float)$row['spent'];
             $ytdSpent = (float)$row['ytd_spent'];
@@ -283,4 +293,24 @@ final class BudgetController
 
         $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0 AFTER annual_budget_fixed");
     }
+
+    private function ensureExcludeFromIncomeColumn(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_income'");
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_income TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_budget");
+    }
+
+        private function ensureExcludeFromExpenseColumn(): void
+        {
+            $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_expense'");
+            if ($stmt->fetch()) {
+                return;
+            }
+
+            $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_expense TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_income");
+        }
 }

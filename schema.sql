@@ -47,6 +47,8 @@ CREATE TABLE IF NOT EXISTS categories (
     is_active     TINYINT(1)   NOT NULL DEFAULT 1,
     annual_budget_fixed TINYINT(1) NOT NULL DEFAULT 0,
     exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0,
+    exclude_from_income TINYINT(1) NOT NULL DEFAULT 0,
+    exclude_from_expense TINYINT(1) NOT NULL DEFAULT 0,
     created_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
 

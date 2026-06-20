@@ -13,6 +13,8 @@ final class HomeController
         $this->ensureAnnualBudgetsTable();
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
+        $this->ensureExcludeFromIncomeColumn();
+            $this->ensureExcludeFromExpenseColumn();
 
         $year  = (int)($_GET['year']  ?? date('Y'));
         $month = (int)($_GET['month'] ?? date('n'));
@@ -26,7 +28,10 @@ final class HomeController
         $incomeStmt = $this->pdo->prepare("
             SELECT COALESCE(SUM(t.amount), 0) AS total
               FROM transactions t
+                         JOIN categories c ON c.category_id = t.category_id
              WHERE t.type = 'income'
+                            AND c.category_type = 'income'
+                            AND COALESCE(c.exclude_from_income, 0) = 0
                AND t.transaction_date BETWEEN ? AND ?
         ");
         $incomeStmt->execute([$start, $end]);
@@ -36,7 +41,10 @@ final class HomeController
         $expStmt = $this->pdo->prepare("
             SELECT COALESCE(SUM(t.amount), 0) AS total
               FROM transactions t
-             WHERE t.type = 'expense'
+                         JOIN categories c ON c.category_id = t.category_id
+                            WHERE t.type = 'expense'
+                             AND c.category_type = 'expense'
+                             AND COALESCE(c.exclude_from_expense, 0) = 0
                AND t.transaction_date BETWEEN ? AND ?
         ");
         $expStmt->execute([$start, $end]);
@@ -67,6 +75,7 @@ final class HomeController
                          WHERE c.category_type = 'expense'
                              AND c.is_active = 1
                              AND COALESCE(c.exclude_from_budget, 0) = 0
+                             AND COALESCE(c.exclude_from_expense, 0) = 0
                GROUP BY c.category_id, c.category_name, c.color, c.category_type, c.annual_budget_fixed, a.annual_amount, b.budgeted_amount
             HAVING COALESCE(SUM(t.amount), 0) > 0 OR COALESCE(b.budgeted_amount, 0) > 0
              ORDER BY spent DESC
@@ -125,6 +134,9 @@ final class HomeController
                 ON t.paid_by_user_id = u.user_id
                AND t.type = 'expense'
                AND t.transaction_date BETWEEN ? AND ?
+         INNER JOIN categories c ON c.category_id = t.category_id
+               AND c.category_type = 'expense'
+               AND COALESCE(c.exclude_from_expense, 0) = 0
              WHERE u.is_active = 1
              GROUP BY u.user_id, u.full_name, u.color
              ORDER BY total DESC
@@ -226,5 +238,25 @@ final class HomeController
         }
 
         $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0 AFTER annual_budget_fixed");
+    }
+
+    private function ensureExcludeFromIncomeColumn(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_income'");
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_income TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_budget");
+    }
+
+    private function ensureExcludeFromExpenseColumn(): void
+    {
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_expense'");
+        if ($stmt->fetch()) {
+            return;
+        }
+
+        $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_expense TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_income");
     }
 }

@@ -3,7 +3,7 @@
 <?php
   $prevYear = $year - 1;
   $nextYear = $year + 1;
-  $expenseRows = array_values(array_filter($annualRows, fn($r) => ($r['category_type'] ?? '') === 'expense'));
+  $expenseRows = array_values(array_filter($annualRows, fn($r) => ($r['category_type'] ?? '') === 'expense' && (int)($r['exclude_from_expense'] ?? 0) === 0));
   $annualBudgetTotal = array_sum(array_map(fn($r) => (float)($r['annual_budget'] ?? 0), $expenseRows));
   $annualMonthlyBaseTotal = $annualBudgetTotal / 12;
 ?>

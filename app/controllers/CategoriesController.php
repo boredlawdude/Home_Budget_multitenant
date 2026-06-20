@@ -30,6 +30,9 @@ final class CategoriesController
         $sort  = (int)($_POST['sort_order'] ?? 0);
         $fixed = isset($_POST['annual_budget_fixed']) ? 1 : 0;
         $exclude = isset($_POST['exclude_from_budget']) ? 1 : 0;
+        $excludeIncome = isset($_POST['exclude_from_income']) ? 1 : 0;
+        $excludeExpense = isset($_POST['exclude_from_expense']) ? 1 : 0;
+        $transferPreset = isset($_POST['transfer_preset']) ? 1 : 0;
 
         if ($name === '') {
             redirect('/index.php?page=admin_categories&error=Name+required');
@@ -38,9 +41,15 @@ final class CategoriesController
             $type = 'expense';
         }
 
+        if ($transferPreset === 1) {
+            $exclude = 1;
+            $excludeIncome = 1;
+            $excludeExpense = 1;
+        }
+
         $this->pdo->prepare(
-            "INSERT INTO categories (category_name, category_type, color, sort_order, annual_budget_fixed, exclude_from_budget) VALUES (?,?,?,?,?,?)"
-        )->execute([$name, $type, $color, $sort, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0]);
+            "INSERT INTO categories (category_name, category_type, color, sort_order, annual_budget_fixed, exclude_from_budget, exclude_from_income, exclude_from_expense) VALUES (?,?,?,?,?,?,?,?)"
+        )->execute([$name, $type, $color, $sort, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0, $type === 'income' ? $excludeIncome : 0, $type === 'expense' ? $excludeExpense : 0]);
 
         redirect('/index.php?page=admin_categories&saved=1');
     }
@@ -59,6 +68,15 @@ final class CategoriesController
         $active = isset($_POST['is_active']) ? 1 : 0;
         $fixed = isset($_POST['annual_budget_fixed']) ? 1 : 0;
         $exclude = isset($_POST['exclude_from_budget']) ? 1 : 0;
+        $excludeIncome = isset($_POST['exclude_from_income']) ? 1 : 0;
+        $excludeExpense = isset($_POST['exclude_from_expense']) ? 1 : 0;
+        $transferPreset = isset($_POST['transfer_preset']) ? 1 : 0;
+
+        if ($transferPreset === 1) {
+            $exclude = 1;
+            $excludeIncome = 1;
+            $excludeExpense = 1;
+        }
 
         if ($id <= 0 || $name === '') {
             redirect('/index.php?page=admin_categories&error=Invalid+data');
@@ -72,9 +90,11 @@ final class CategoriesController
                 sort_order    = ?,
                 is_active     = ?,
                 annual_budget_fixed = ?,
-                exclude_from_budget = ?
+                exclude_from_budget = ?,
+                exclude_from_income = ?,
+                exclude_from_expense = ?
             WHERE category_id = ?
-        ")->execute([$name, $type, $color, $sort, $active, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0, $id]);
+        ")->execute([$name, $type, $color, $sort, $active, $type === 'expense' ? $fixed : 0, $type === 'expense' ? $exclude : 0, $type === 'income' ? $excludeIncome : 0, $type === 'expense' ? $excludeExpense : 0, $id]);
 
         redirect('/index.php?page=admin_categories&saved=1');
     }
@@ -102,6 +122,16 @@ final class CategoriesController
         $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_budget'");
         if (!$stmt->fetch()) {
             $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_budget TINYINT(1) NOT NULL DEFAULT 0 AFTER annual_budget_fixed");
+        }
+
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_income'");
+        if (!$stmt->fetch()) {
+            $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_income TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_budget");
+        }
+
+        $stmt = $this->pdo->query("SHOW COLUMNS FROM categories LIKE 'exclude_from_expense'");
+        if (!$stmt->fetch()) {
+            $this->pdo->exec("ALTER TABLE categories ADD COLUMN exclude_from_expense TINYINT(1) NOT NULL DEFAULT 0 AFTER exclude_from_income");
         }
     }
 }

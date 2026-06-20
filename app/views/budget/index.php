@@ -17,6 +17,9 @@
   $expenseProjectedYearEndTotal = 0.0;
   foreach ($budgetRows as $budgetRowTotals) {
     if (($budgetRowTotals['category_type'] ?? '') === 'income') {
+      if ((int)($budgetRowTotals['exclude_from_income'] ?? 0) === 1) {
+        continue;
+      }
       $incomeBudgeted = (float)($budgetRowTotals['budgeted'] ?? 0);
       $incomeSpent = (float)($budgetRowTotals['spent'] ?? 0);
       $incomeProjectedYearEnd = (float)($budgetRowTotals['projected_year_end'] ?? 0);
@@ -28,7 +31,7 @@
       continue;
     }
 
-    if (($budgetRowTotals['category_type'] ?? '') !== 'expense') {
+    if (($budgetRowTotals['category_type'] ?? '') !== 'expense' || (int)($budgetRowTotals['exclude_from_expense'] ?? 0) === 1) {
       continue;
     }
     $expenseMonthlyBaseTotal += (float)($budgetRowTotals['monthly_base'] ?? 0);
@@ -162,7 +165,7 @@
         </thead>
         <tbody>
           <?php foreach ($budgetRows as $row):
-                if ($row['category_type'] !== 'income') continue;
+                if ($row['category_type'] !== 'income' || (int)($row['exclude_from_income'] ?? 0) === 1) continue;
                 $pct  = $row['budgeted'] > 0 ? min(100, round($row['spent'] / $row['budgeted'] * 100)) : 0;
                 $rem  = (float)$row['budgeted'] - (float)$row['spent'];
                 $projectedYearEnd = (float)($row['projected_year_end'] ?? 0);
@@ -241,6 +244,7 @@
         <tbody>
           <?php foreach ($budgetRows as $row):
                 if ($row['category_type'] !== 'expense') continue;
+                if ((int)($row['exclude_from_expense'] ?? 0) === 1) continue;
                 $assigned = (float)($row['assigned_budget'] ?? 0);
                 $carryOut = (float)($row['carry_out'] ?? 0);
                 $annual = (float)($row['annual_budget'] ?? 0);
