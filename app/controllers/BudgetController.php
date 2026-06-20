@@ -43,7 +43,10 @@ final class BudgetController
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
 
-        $year = (int)($_GET['year'] ?? date('Y'));
+        $year = isset($_GET['year']) ? (int)$_GET['year'] : (int)($_SESSION['budget_annual_year'] ?? date('Y'));
+        $year = $year > 0 ? $year : (int)date('Y');
+        $_SESSION['budget_annual_year'] = $year;
+
         $annualRows = $this->annualBudgetRows($year);
         $totalAnnualBudget = array_sum(array_map(fn($r) => (float)($r['annual_budget'] ?? 0), $annualRows));
 
@@ -94,6 +97,7 @@ final class BudgetController
         $this->ensureAnnualBudgetsTable();
 
         $year = (int)($_POST['year'] ?? date('Y'));
+        $_SESSION['budget_annual_year'] = $year;
         $annuals = (array)($_POST['annual_budget'] ?? []);
 
         $annualStmt = $this->pdo->prepare("

@@ -1,5 +1,9 @@
 <?php require APP_ROOT . '/app/views/layouts/header.php'; ?>
 
+<?php
+  $annualYear = (int)($_SESSION['budget_annual_year'] ?? date('Y'));
+?>
+
 <div class="d-flex justify-content-between align-items-center mb-4">
   <h1 class="h4 mb-0">Instructions</h1>
   <a href="<?= BASE_PATH ?>/index.php?page=budget" class="btn btn-outline-secondary btn-sm">Back to Budget</a>
@@ -54,7 +58,7 @@
       <div class="card-header bg-light fw-semibold small text-uppercase text-muted">Recommended Workflow</div>
       <div class="card-body">
         <ol class="small mb-0 ps-3">
-          <li class="mb-2">Use <a href="<?= BASE_PATH ?>/index.php?page=budget_annual">Annual Budget</a> to enter the full-year target for each expense category.</li>
+          <li class="mb-2">Use <a href="<?= BASE_PATH ?>/index.php?page=budget_annual&year=<?= $annualYear ?>">Annual Budget</a> to enter the full-year target for each expense category.</li>
           <li class="mb-2">Use the monthly <a href="<?= BASE_PATH ?>/index.php?page=budget">Budget</a> page to see what is available this month.</li>
           <li class="mb-2">Watch <strong>Carry Out</strong> to see what rolls into next month.</li>
           <li>Watch <strong>Proj. Year-End</strong> to see which categories are trending over annual budget.</li>
@@ -68,7 +72,7 @@
         <a class="list-group-item list-group-item-action" href="<?= BASE_PATH ?>/index.php?page=budget">
           <i class="bi bi-calendar3 me-2"></i>Monthly Budget
         </a>
-        <a class="list-group-item list-group-item-action" href="<?= BASE_PATH ?>/index.php?page=budget_annual">
+        <a class="list-group-item list-group-item-action" href="<?= BASE_PATH ?>/index.php?page=budget_annual&year=<?= $annualYear ?>">
           <i class="bi bi-calendar-range me-2"></i>Annual Budget
         </a>
         <a class="list-group-item list-group-item-action" href="<?= BASE_PATH ?>/index.php?page=home">
