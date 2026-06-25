@@ -65,7 +65,10 @@
         </thead>
         <tbody>
           <?php foreach ($expenseRows as $row): ?>
-            <?php $annual = (float)($row['annual_budget'] ?? 0); ?>
+            <?php
+              $annualValue = $row['annual_budget'] !== null ? $row['annual_budget'] : '';
+              $annual = $annualValue !== '' ? (float)$annualValue : 0.0;
+            ?>
             <tr>
               <td>
                 <span class="me-1" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:<?= h($row['color']) ?>"></span>
@@ -76,12 +79,12 @@
                   <span class="input-group-text">$</span>
                   <input type="number" name="annual_budget[<?= (int)$row['category_id'] ?>]"
                          class="form-control text-end" step="0.01" min="0"
-                         value="<?= h($annual > 0 ? $annual : '') ?>"
+                         value="<?= h($annualValue) ?>"
                          placeholder="0">
                 </div>
               </td>
               <td class="text-end text-muted">
-                <?= $annual > 0 ? h(money($annual / 12)) : '—' ?>
+                <?= $annualValue !== '' ? h(money($annual / 12)) : '—' ?>
               </td>
             </tr>
           <?php endforeach; ?>

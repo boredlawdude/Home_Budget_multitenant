@@ -14,7 +14,7 @@ final class BudgetController
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
         $this->ensureExcludeFromIncomeColumn();
-            $this->ensureExcludeFromExpenseColumn();
+        $this->ensureExcludeFromExpenseColumn();
 
         $year  = (int)($_GET['year']  ?? date('Y'));
         $month = (int)($_GET['month'] ?? date('n'));
@@ -45,6 +45,7 @@ final class BudgetController
         $this->ensureAnnualBudgetFixedColumn();
         $this->ensureExcludeFromBudgetColumn();
         $this->ensureExcludeFromIncomeColumn();
+        $this->ensureExcludeFromExpenseColumn();
 
         $year = isset($_GET['year']) ? (int)$_GET['year'] : (int)($_SESSION['budget_annual_year'] ?? date('Y'));
         $year = $year > 0 ? $year : (int)date('Y');
@@ -179,7 +180,7 @@ final class BudgetController
                    c.color,
                    COALESCE(c.annual_budget_fixed, 0) AS annual_budget_fixed,
                     COALESCE(c.exclude_from_expense, 0) AS exclude_from_expense,
-                   COALESCE(a.annual_amount, 0) AS annual_budget
+                   a.annual_amount AS annual_budget
               FROM categories c
          LEFT JOIN annual_budgets a
                 ON a.category_id = c.category_id
