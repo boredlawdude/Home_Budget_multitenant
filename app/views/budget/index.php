@@ -158,7 +158,7 @@
             <th>Category</th>
             <th class="text-end" style="width:160px">Monthly Budget</th>
             <th class="text-end" style="width:130px">Actual</th>
-            <th style="width:200px">Progress</th>
+            <th style="width:220px">Progress (MTD / YTD)</th>
             <th class="text-end" style="width:130px">Remaining</th>
             <th class="text-end" style="width:150px">Proj. Year-End</th>
           </tr>
@@ -166,10 +166,14 @@
         <tbody>
           <?php foreach ($budgetRows as $row):
                 if ($row['category_type'] !== 'income' || (int)($row['exclude_from_income'] ?? 0) === 1) continue;
-                $pct  = $row['budgeted'] > 0 ? min(100, round($row['spent'] / $row['budgeted'] * 100)) : 0;
-                $rem  = (float)$row['budgeted'] - (float)$row['spent'];
+                    $mtdPct  = $row['budgeted'] > 0 ? min(100, round($row['spent'] / $row['budgeted'] * 100)) : 0;
+                    $rem  = (float)$row['budgeted'] - (float)$row['spent'];
+                    $ytdSpent = (float)($row['ytd_spent'] ?? 0);
+                    $ytdTarget = max(0, (float)$row['budgeted'] * (int)$month);
+                    $ytdPct = $ytdTarget > 0 ? min(100, round($ytdSpent / $ytdTarget * 100)) : 0;
                 $projectedYearEnd = (float)($row['projected_year_end'] ?? 0);
                 $overBudget = $row['budgeted'] > 0 && $rem < 0;
+                    $overYtdBudget = $ytdTarget > 0 && $ytdSpent > $ytdTarget;
           ?>
           <tr>
             <td>
@@ -195,9 +199,15 @@
               <?php if ($row['budgeted'] > 0): ?>
               <div class="progress" style="height:10px">
                 <div class="progress-bar <?= $overBudget ? 'bg-danger' : 'bg-success' ?>"
-                     style="width:<?= $pct ?>%"></div>
+                       style="width:<?= $mtdPct ?>%"></div>
               </div>
-              <div class="text-muted" style="font-size:.7rem"><?= $pct ?>%</div>
+                <div class="text-muted" style="font-size:.7rem">MTD <?= $mtdPct ?>%</div>
+                <div class="progress mt-1" style="height:10px">
+                  <div class="progress-bar <?= $overYtdBudget ? 'bg-danger' : 'bg-info' ?>"
+                       style="width:<?= $ytdPct ?>%"></div>
+                </div>
+                <div class="text-muted" style="font-size:.7rem">YTD <?= $ytdPct ?>%</div>
+                <div class="text-muted" style="font-size:.7rem"><?= h(money($ytdSpent)) ?> / <?= h(money($ytdTarget)) ?></div>
               <?php endif; ?>
             </td>
             <td class="text-end fw-semibold <?= $overBudget ? 'text-danger' : ($row['budgeted'] > 0 ? 'text-success' : 'text-muted') ?>">
@@ -236,7 +246,7 @@
             <th class="text-end" style="width:140px">Carry In</th>
             <th class="text-end" style="width:140px">Assigned</th>
             <th class="text-end" style="width:130px">Actual</th>
-            <th style="width:200px">Progress</th>
+            <th style="width:220px">Progress (MTD / YTD)</th>
             <th class="text-end" style="width:130px">Carry Out</th>
             <th class="text-end" style="width:150px">Proj. Year-End</th>
           </tr>
@@ -253,8 +263,12 @@
                 $spent = (float)($row['spent'] ?? 0);
                 $projectedYearEnd = (float)($row['projected_year_end'] ?? 0);
                 $projectedVariance = (float)($row['projected_variance'] ?? 0);
-                $pct  = $assigned > 0 ? min(100, round($spent / $assigned * 100)) : 0;
+                    $mtdPct  = $assigned > 0 ? min(100, round($spent / $assigned * 100)) : 0;
                 $overBudget = $assigned > 0 && $carryOut < 0;
+                    $ytdSpent = (float)($row['ytd_spent'] ?? 0);
+                    $ytdTarget = max(0, $monthlyBase * (int)$month);
+                    $ytdPct = $ytdTarget > 0 ? min(100, round($ytdSpent / $ytdTarget * 100)) : 0;
+                    $overYtdBudget = $ytdTarget > 0 && $ytdSpent > $ytdTarget;
           ?>
           <tr>
             <td>
@@ -277,9 +291,15 @@
               <?php if ($assigned > 0): ?>
               <div class="progress" style="height:10px">
                 <div class="progress-bar <?= $overBudget ? 'bg-danger' : 'bg-success' ?>"
-                     style="width:<?= $pct ?>%"></div>
+                       style="width:<?= $mtdPct ?>%"></div>
               </div>
-              <div class="text-muted" style="font-size:.7rem"><?= $pct ?>%</div>
+                <div class="text-muted" style="font-size:.7rem">MTD <?= $mtdPct ?>%</div>
+                <div class="progress mt-1" style="height:10px">
+                  <div class="progress-bar <?= $overYtdBudget ? 'bg-danger' : 'bg-info' ?>"
+                       style="width:<?= $ytdPct ?>%"></div>
+                </div>
+                <div class="text-muted" style="font-size:.7rem">YTD <?= $ytdPct ?>%</div>
+                <div class="text-muted" style="font-size:.7rem"><?= h(money($ytdSpent)) ?> / <?= h(money($ytdTarget)) ?></div>
               <?php endif; ?>
             </td>
             <td class="text-end fw-semibold <?= $carryOut < 0 ? 'text-danger' : 'text-success' ?>">
