@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/init.php';
+require_tenant_context();
 
 // Only run once — block if any admin already exists
 $existing = db()->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();

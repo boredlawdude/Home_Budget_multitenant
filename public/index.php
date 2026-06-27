@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
 require_once APP_ROOT . '/includes/init.php';
+require_tenant_context();
 
 // ── Controller autoload ────────────────────────────────────────────
 require_once APP_ROOT . '/app/controllers/HomeController.php';

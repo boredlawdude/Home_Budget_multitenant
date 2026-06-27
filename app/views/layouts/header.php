@@ -83,6 +83,13 @@
           </ul>
         </li>
         <?php endif; ?>
+        <?php if (multitenant_enabled() && current_super_admin()): ?>
+        <li class="nav-item">
+          <a class="nav-link" href="<?= BASE_PATH ?>/super/index.php">
+            <i class="bi bi-buildings"></i> Super Admin
+          </a>
+        </li>
+        <?php endif; ?>
       </ul>
       <ul class="navbar-nav ms-auto">
         <?php $_u = current_user(); ?>

@@ -47,4 +47,6 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/tenancy.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/super_auth.php';

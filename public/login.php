@@ -3,24 +3,47 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/init.php';
 
-$householdName = get_system_setting('household_name', 'HomeBalance');
+$tenantSlug = trim(strtolower((string)($_GET['tenant'] ?? $_POST['tenant'] ?? '')));
+$requestedTenant = [];
+if (multitenant_enabled() && $tenantSlug !== '') {
+    $requestedTenant = find_tenant_by_slug($tenantSlug);
+    if ($requestedTenant) {
+        $existingTenantSlug = (string)(tenant_from_session()['slug'] ?? '');
+        if ($existingTenantSlug !== '' && $existingTenantSlug !== (string)$requestedTenant['slug']) {
+            unset($_SESSION['user'], $_SESSION['csrf_token']);
+        }
+        set_current_tenant($requestedTenant);
+    }
+}
+$tenant = current_tenant();
+$householdName = $tenant ? (string)$tenant['name'] : 'HomeBalance';
 $next  = (string)($_GET['next'] ?? $_POST['next'] ?? '/index.php');
 $email = '';
 $errors = [];
 
-if (current_user()) {
+if ((!multitenant_enabled() || current_tenant()) && current_user()) {
     redirect('/index.php');
 }
 
 if (is_post()) {
+    if (multitenant_enabled()) {
+        $tenant = find_tenant_by_slug($tenantSlug);
+        if (!$tenant) {
+            $errors[] = 'Select a valid active tenant.';
+        } else {
+            set_current_tenant($tenant);
+            $householdName = (string)$tenant['name'];
+        }
+    }
+
     $email = trim(strtolower((string)($_POST['email'] ?? '')));
     $pw    = (string)($_POST['password'] ?? '');
 
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    if (!$errors && ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
         $errors[] = 'Enter a valid email address.';
-    } elseif ($pw === '') {
+    } elseif (!$errors && $pw === '') {
         $errors[] = 'Enter your password.';
-    } else {
+    } elseif (!$errors) {
         if (login_user($email, $pw)) {
             session_write_close();
             redirect(safe_next($next, '/index.php'));
@@ -63,6 +86,14 @@ if (is_post()) {
 
         <form method="post" action="<?= BASE_PATH ?>/login.php" autocomplete="on">
           <input type="hidden" name="next" value="<?= h($next) ?>">
+          <?php if (multitenant_enabled()): ?>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tenant</label>
+            <input class="form-control" type="text" name="tenant" required
+                   value="<?= h($tenantSlug ?: (string)($tenant['slug'] ?? '')) ?>" autocomplete="organization"
+                   placeholder="smith-family">
+          </div>
+          <?php endif; ?>
 
           <div class="mb-3">
             <label class="form-label fw-semibold">Email</label>

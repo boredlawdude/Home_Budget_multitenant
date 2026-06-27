@@ -5,7 +5,7 @@
 <footer class="border-top bg-white py-2 mt-4 fixed-bottom">
   <div class="container-fluid px-4">
     <div class="d-flex align-items-center justify-content-between small text-muted">
-      <span>🏠 <?= h(get_system_setting('household_name', 'HomeBalance')) ?></span>
+      <span>🏠 <?= h(get_system_setting('household_name', 'HomeBalance')) ?><?php if (multitenant_enabled()): ?> <span class="text-muted">/ <?= h(current_tenant()['slug'] ?? '') ?></span><?php endif; ?></span>
       <span>HomeBalance &copy; <?= date('Y') ?></span>
     </div>
   </div>

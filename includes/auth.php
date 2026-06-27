@@ -4,6 +4,13 @@ declare(strict_types=1);
 function current_user(): array
 {
     if (empty($_SESSION['user']['user_id'])) return [];
+    if (multitenant_enabled()) {
+        $tenantSlug = (string)(current_tenant()['slug'] ?? '');
+        $sessionTenantSlug = (string)($_SESSION['user']['tenant_slug'] ?? '');
+        if ($tenantSlug === '' || $sessionTenantSlug === '' || $tenantSlug !== $sessionTenantSlug) {
+            return [];
+        }
+    }
 
     static $cached = null;
     if ($cached !== null) return $cached;
@@ -78,6 +85,7 @@ function login_user(string $email, string $password): bool
         'full_name' => (string)$u['full_name'],
         'role'      => (string)$u['role'],
         'color'     => (string)$u['color'],
+        'tenant_slug' => (string)(current_tenant()['slug'] ?? ''),
     ];
 
     return true;
