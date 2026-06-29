@@ -159,7 +159,7 @@ if (!function_exists('resolve_tenant_from_request')) {
         if ($tenant) return $tenant;
 
         $slug = trim((string)($_GET['tenant'] ?? ''));
-        if ($slug === '' && (string)($_ENV['TENANT_RESOLUTION'] ?? 'login') === 'host') {
+        if ($slug === '' && function_exists('tenant_resolution_mode') && tenant_resolution_mode() === 'host') {
             $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
             $host = preg_replace('/:\d+$/', '', $host) ?: '';
             $parts = explode('.', $host);

@@ -3,9 +3,10 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/init.php';
 
+$resolutionMode = tenant_resolution_mode();
 $tenantSlug = trim(strtolower((string)($_GET['tenant'] ?? $_POST['tenant'] ?? '')));
 $requestedTenant = [];
-if (multitenant_enabled() && $tenantSlug !== '') {
+if (multitenant_enabled() && $resolutionMode !== 'email' && $tenantSlug !== '') {
     $requestedTenant = find_tenant_by_slug($tenantSlug);
     if ($requestedTenant) {
         $existingTenantSlug = (string)(tenant_from_session()['slug'] ?? '');
@@ -26,7 +27,26 @@ if ((!multitenant_enabled() || current_tenant()) && current_user()) {
 }
 
 if (is_post()) {
-    if (multitenant_enabled()) {
+    $email = trim(strtolower((string)($_POST['email'] ?? '')));
+    $pw    = (string)($_POST['password'] ?? '');
+
+    if (multitenant_enabled() && $resolutionMode === 'email') {
+        $tenant = find_tenant_by_email($email);
+        if (!$tenant) {
+            $tenant = single_active_tenant();
+        }
+
+        if (!$tenant) {
+            $errors[] = 'Invalid email or password.';
+        } else {
+            $existingTenantSlug = (string)(tenant_from_session()['slug'] ?? '');
+            if ($existingTenantSlug !== '' && $existingTenantSlug !== (string)$tenant['slug']) {
+                unset($_SESSION['user'], $_SESSION['csrf_token']);
+            }
+            set_current_tenant($tenant);
+            $householdName = (string)$tenant['name'];
+        }
+    } elseif (multitenant_enabled()) {
         $tenant = find_tenant_by_slug($tenantSlug);
         if (!$tenant) {
             $errors[] = 'Select a valid active tenant.';
@@ -36,15 +56,23 @@ if (is_post()) {
         }
     }
 
-    $email = trim(strtolower((string)($_POST['email'] ?? '')));
-    $pw    = (string)($_POST['password'] ?? '');
-
     if (!$errors && ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
         $errors[] = 'Enter a valid email address.';
     } elseif (!$errors && $pw === '') {
         $errors[] = 'Enter your password.';
     } elseif (!$errors) {
         if (login_user($email, $pw)) {
+            $u = current_user();
+            if (multitenant_enabled() && $resolutionMode === 'email' && $u) {
+                register_tenant_user_email(
+                    (int)(current_tenant()['tenant_id'] ?? 0),
+                    (int)$u['user_id'],
+                    (string)$u['email'],
+                    (string)$u['full_name'],
+                    (string)$u['role'],
+                    (int)($u['is_active'] ?? 1) === 1
+                );
+            }
             session_write_close();
             redirect(safe_next($next, '/index.php'));
         }
@@ -86,7 +114,7 @@ if (is_post()) {
 
         <form method="post" action="<?= BASE_PATH ?>/login.php" autocomplete="on">
           <input type="hidden" name="next" value="<?= h($next) ?>">
-          <?php if (multitenant_enabled()): ?>
+          <?php if (multitenant_enabled() && $resolutionMode !== 'email'): ?>
           <div class="mb-3">
             <label class="form-label fw-semibold">Tenant</label>
             <input class="form-control" type="text" name="tenant" required

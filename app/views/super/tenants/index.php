@@ -39,7 +39,14 @@
             </td>
             <td class="text-end">
               <a class="btn btn-outline-secondary btn-sm" href="<?= BASE_PATH ?>/super/index.php?page=tenants_edit&id=<?= (int)$tenant['tenant_id'] ?>">Edit</a>
-              <a class="btn btn-outline-primary btn-sm" href="<?= BASE_PATH ?>/login.php?tenant=<?= urlencode((string)$tenant['slug']) ?>">Tenant Login</a>
+              <a class="btn btn-outline-secondary btn-sm" href="<?= BASE_PATH ?>/super/index.php?page=tenants_users&id=<?= (int)$tenant['tenant_id'] ?>">
+                <i class="bi bi-people"></i> Users
+              </a>
+              <?php if (tenant_resolution_mode() === 'email'): ?>
+                <a class="btn btn-outline-primary btn-sm" href="<?= BASE_PATH ?>/login.php">Tenant Login</a>
+              <?php else: ?>
+                <a class="btn btn-outline-primary btn-sm" href="<?= BASE_PATH ?>/login.php?tenant=<?= urlencode((string)$tenant['slug']) ?>">Tenant Login</a>
+              <?php endif; ?>
               <form method="post" action="<?= BASE_PATH ?>/super/index.php?page=tenants_activate" class="d-inline">
                 <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
                 <input type="hidden" name="tenant_id" value="<?= (int)$tenant['tenant_id'] ?>">

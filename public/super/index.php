@@ -38,4 +38,12 @@ switch ($page) {
     case 'tenants_activate':
         $tenants->activate();
         break;
+
+    case 'tenants_users':
+        $tenants->users();
+        break;
+
+    case 'tenants_users_reset_password':
+        $tenants->resetUserPassword();
+        break;
 }

@@ -51,6 +51,14 @@ final class UsersController
             $f['role'],
             $f['color'],
         ]);
+        register_tenant_user_email(
+            (int)(current_tenant()['tenant_id'] ?? 0),
+            (int)$this->pdo->lastInsertId(),
+            $f['email'],
+            $f['full_name'],
+            $f['role'],
+            true
+        );
         redirect('/index.php?page=admin_users&saved=1');
     }
 
@@ -98,6 +106,15 @@ final class UsersController
             ")->execute([$f['email'], $f['full_name'], $f['role'], $f['color'],
                          isset($_POST['is_active']) ? 1 : 0, $id]);
         }
+        register_tenant_user_email(
+            (int)(current_tenant()['tenant_id'] ?? 0),
+            $id,
+            $f['email'],
+            $f['full_name'],
+            $f['role'],
+            isset($_POST['is_active']),
+            (string)($user['email'] ?? '')
+        );
         redirect('/index.php?page=admin_users&saved=1');
     }
 
@@ -111,6 +128,7 @@ final class UsersController
         // Prevent self-delete
         if ($id > 0 && $id !== current_user_id()) {
             $this->pdo->prepare("UPDATE users SET is_active = 0 WHERE user_id = ?")->execute([$id]);
+            set_tenant_user_email_active((int)(current_tenant()['tenant_id'] ?? 0), $id, false);
         }
         redirect('/index.php?page=admin_users');
     }

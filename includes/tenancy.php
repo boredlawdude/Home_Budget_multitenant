@@ -52,6 +52,92 @@ function unique_tenant_slug(string $baseSlug, ?int $ignoreTenantId = null): stri
     }
 }
 
+function tenant_resolution_mode(): string
+{
+    $mode = strtolower(trim((string)($_ENV['TENANT_RESOLUTION'] ?? 'login')));
+    return in_array($mode, ['login', 'host', 'email'], true) ? $mode : 'login';
+}
+
+function find_tenant_by_email(string $email): array
+{
+    if (!multitenant_enabled()) return [];
+
+    $email = trim(strtolower($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [];
+
+    $stmt = landlord_db()->prepare("
+        SELECT t.*
+          FROM tenant_users tu
+          JOIN tenants t ON t.tenant_id = tu.tenant_id
+         WHERE tu.email = ?
+           AND tu.is_active = 1
+           AND t.is_active = 1
+         LIMIT 1
+    ");
+    $stmt->execute([$email]);
+    return $stmt->fetch() ?: [];
+}
+
+function single_active_tenant(): array
+{
+    if (!multitenant_enabled()) return [];
+
+    $stmt = landlord_db()->query("SELECT * FROM tenants WHERE is_active = 1 ORDER BY tenant_id LIMIT 2");
+    $rows = $stmt->fetchAll();
+    return count($rows) === 1 ? $rows[0] : [];
+}
+
+function register_tenant_user_email(
+    int $tenantId,
+    int $tenantLocalUserId,
+    string $email,
+    string $fullName,
+    string $role,
+    bool $isActive = true,
+    ?string $previousEmail = null
+): void {
+    if (!multitenant_enabled() || $tenantId <= 0 || $tenantLocalUserId <= 0) return;
+
+    $email = trim(strtolower($email));
+    $previousEmail = $previousEmail !== null ? trim(strtolower($previousEmail)) : null;
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return;
+
+    if ($previousEmail !== null && $previousEmail !== '' && $previousEmail !== $email) {
+        landlord_db()->prepare("DELETE FROM tenant_users WHERE tenant_id = ? AND email = ?")
+            ->execute([$tenantId, $previousEmail]);
+    }
+
+    landlord_db()->prepare("
+        INSERT INTO tenant_users (tenant_id, tenant_local_user_id, email, full_name, role, is_active)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+            tenant_id = VALUES(tenant_id),
+            tenant_local_user_id = VALUES(tenant_local_user_id),
+            full_name = VALUES(full_name),
+            role = VALUES(role),
+            is_active = VALUES(is_active)
+    ")->execute([
+        $tenantId,
+        $tenantLocalUserId,
+        $email,
+        $fullName,
+        $role,
+        $isActive ? 1 : 0,
+    ]);
+}
+
+function set_tenant_user_email_active(int $tenantId, int $tenantLocalUserId, bool $isActive): void
+{
+    if (!multitenant_enabled() || $tenantId <= 0 || $tenantLocalUserId <= 0) return;
+
+    landlord_db()->prepare("
+        UPDATE tenant_users
+           SET is_active = ?
+         WHERE tenant_id = ?
+           AND tenant_local_user_id = ?
+    ")->execute([$isActive ? 1 : 0, $tenantId, $tenantLocalUserId]);
+}
+
 function execute_sql_file(PDO $pdo, string $path): void
 {
     $sql = file_get_contents($path);
@@ -182,11 +268,14 @@ function create_tenant_with_admin(array $fields): int
         INSERT INTO users (email, password_hash, full_name, role, color, is_active)
         VALUES (?, ?, ?, 'admin', '#16a34a', 1)
     ")->execute([$email, password_hash($password, PASSWORD_DEFAULT), $adminName]);
+    $tenantLocalUserId = (int)$tenantPdo->lastInsertId();
     $tenantPdo->prepare("
         INSERT INTO system_settings (setting_key, setting_value)
         VALUES ('household_name', ?)
         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
     ")->execute([$name]);
+
+    register_tenant_user_email($tenantId, $tenantLocalUserId, $email, $adminName, 'admin', true);
 
     return $tenantId;
 }
