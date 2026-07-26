@@ -21,13 +21,13 @@
   <div class="col-sm-4">
     <div class="card border-0 shadow-sm text-center py-2">
       <div class="small text-muted text-uppercase fw-semibold">Will Import</div>
-      <div class="h5 mb-0 text-success"><?= (int)$stats['imported'] ?></div>
+      <div class="h5 mb-0 text-success" id="will-import-count"><?= (int)$stats['imported'] ?></div>
     </div>
   </div>
   <div class="col-sm-4">
     <div class="card border-0 shadow-sm text-center py-2">
       <div class="small text-muted text-uppercase fw-semibold">Will Skip</div>
-      <div class="h5 mb-0 text-danger"><?= (int)$stats['skipped'] ?></div>
+      <div class="h5 mb-0 text-danger" id="will-skip-count"><?= (int)$stats['skipped'] ?></div>
     </div>
   </div>
 </div>
@@ -44,17 +44,18 @@
 </div>
 
 <form method="post" action="<?= BASE_PATH ?>/index.php?page=transactions_import_commit"
-      onsubmit="return confirm('Import ' + <?= (int)$stats['imported'] ?> + ' transaction(s)?');">
+      id="transaction-import-form">
   <input type="hidden" name="csrf_token" value="<?= h(csrf_token()) ?>">
   <div class="card shadow-sm">
     <div class="card-header bg-light fw-semibold small text-uppercase text-muted">
-      Preview (first <?= count($preview['preview_rows'] ?? []) ?> rows)
+      Preview (<?= count($preview['preview_rows'] ?? []) ?> rows)
     </div>
     <div class="card-body p-0">
       <div class="table-responsive">
         <table class="table table-sm table-hover mb-0 align-middle">
           <thead class="table-light">
             <tr>
+              <th class="text-center">Import?</th>
               <th>Date</th>
               <th>Description</th>
               <th>Type</th>
@@ -72,8 +73,17 @@
                 $rowCategories = $rowType === 'income' ? $incomeCategories : $expenseCategories;
                 $selectedCatId = (int)($r['mapped_category_id'] ?? 0);
                 $importId = (int)($r['import_id'] ?? 0);
+                $canImport = !empty($r['can_import']);
+                $defaultImport = !empty($r['default_import']);
               ?>
               <tr>
+                <td class="text-center">
+                  <input class="form-check-input import-record-checkbox" type="checkbox"
+                         name="import_record[]" value="<?= $importId ?>"
+                         aria-label="Import <?= h((string)($r['description'] ?: 'transaction')) ?>"
+                         <?= $defaultImport ? 'checked' : '' ?>
+                         <?= !$canImport ? 'disabled' : '' ?>>
+                </td>
                 <td class="text-nowrap"><?= h((string)($r['transaction_date'] ?: '—')) ?></td>
                 <td><?= h((string)($r['description'] ?: '—')) ?></td>
                 <td>
@@ -86,7 +96,7 @@
                 <td class="text-end"><?= h(money((float)($r['amount'] ?? 0))) ?></td>
                 <td><?= h((string)($r['import_category'] ?: '—')) ?></td>
                 <td>
-                  <?php if (!$isSkip && $importId > 0): ?>
+                  <?php if ($canImport && $importId > 0): ?>
                     <select name="category_override[<?= $importId ?>]" class="form-select form-select-sm">
                       <option value="">Uncategorized</option>
                       <?php foreach ($rowCategories as $c): ?>
@@ -109,7 +119,7 @@
               </tr>
             <?php endforeach; ?>
             <?php if (empty($preview['preview_rows'])): ?>
-              <tr><td colspan="7" class="text-center text-muted py-3">No preview rows available.</td></tr>
+              <tr><td colspan="8" class="text-center text-muted py-3">No preview rows available.</td></tr>
             <?php endif; ?>
           </tbody>
         </table>
@@ -123,11 +133,48 @@
         Remember my category selections for future imports
       </label>
     </div>
-    <button type="submit" class="btn btn-success" <?= (int)$stats['imported'] <= 0 ? 'disabled' : '' ?>>
+    <button type="submit" class="btn btn-success" id="confirm-import-button" <?= (int)$stats['imported'] <= 0 ? 'disabled' : '' ?>>
       <i class="bi bi-check2-circle"></i> Confirm Import
     </button>
     <a href="<?= BASE_PATH ?>/index.php?page=transactions_import" class="btn btn-outline-secondary">Cancel</a>
   </div>
 </form>
+
+<script>
+(function () {
+  var form = document.getElementById('transaction-import-form');
+  var button = document.getElementById('confirm-import-button');
+  var importCount = document.getElementById('will-import-count');
+  var skipCount = document.getElementById('will-skip-count');
+  var totalRows = <?= (int)$stats['total'] ?>;
+  var checkboxes = Array.prototype.slice.call(document.querySelectorAll('.import-record-checkbox:not(:disabled)'));
+
+  function selectedCount() {
+    return checkboxes.filter(function (checkbox) { return checkbox.checked; }).length;
+  }
+
+  function updateButton() {
+    var count = selectedCount();
+    if (button) button.disabled = count === 0;
+    if (importCount) importCount.textContent = count;
+    if (skipCount) skipCount.textContent = Math.max(0, totalRows - count);
+  }
+
+  checkboxes.forEach(function (checkbox) {
+    checkbox.addEventListener('change', updateButton);
+  });
+
+  if (form) {
+    form.addEventListener('submit', function (event) {
+      var count = selectedCount();
+      if (count === 0 || !confirm('Import ' + count + ' transaction(s)?')) {
+        event.preventDefault();
+      }
+    });
+  }
+
+  updateButton();
+})();
+</script>
 
 <?php require APP_ROOT . '/app/views/layouts/footer.php'; ?>

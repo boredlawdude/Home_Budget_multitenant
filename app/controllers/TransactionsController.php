@@ -353,7 +353,7 @@ final class TransactionsController
             'original_file' => (string)($uploadMeta['original_file'] ?? ''),
             'rows_to_import' => $prepared['rows_to_import'],
             'stats'         => $prepared['stats'],
-            'preview_rows'  => array_slice($prepared['preview_rows'], 0, 300),
+            'preview_rows'  => $prepared['preview_rows'],
             'mapping'       => $mapping,
             'bank_name'     => $bankName,
         ];
@@ -402,6 +402,10 @@ final class TransactionsController
         $paidById  = (int)($preview['paid_by_user_id'] ?? 0);
         $rowsToImport = is_array($preview['rows_to_import']) ? $preview['rows_to_import'] : [];
         $overrides = (array)($_POST['category_override'] ?? []);
+        $selectedImportIds = array_fill_keys(array_map(
+            'intval',
+            (array)($_POST['import_record'] ?? [])
+        ), true);
         $rememberLearning = isset($_POST['remember_category_learning']) ? 1 : 0;
 
         if ($accountId <= 0 || !$rowsToImport) {
@@ -423,6 +427,9 @@ final class TransactionsController
         try {
             foreach ($rowsToImport as $r) {
                 $importId = (int)($r['import_id'] ?? 0);
+                if ($importId <= 0 || !isset($selectedImportIds[$importId])) {
+                    continue;
+                }
                 $categoryId = (int)($r['category_id'] ?? 0);
 
                 if ($importId > 0 && isset($overrides[$importId])) {
@@ -475,7 +482,7 @@ final class TransactionsController
             $this->saveImportLearningMaps($learning);
         }
 
-        $skipped = (int)($preview['stats']['skipped'] ?? 0);
+        $skipped = max(0, (int)($preview['stats']['total'] ?? 0) - $imported);
         unset($_SESSION['transactions_import_preview']);
         redirect('/index.php?page=transactions&imported=' . $imported . '&skipped=' . $skipped);
     }
@@ -544,6 +551,9 @@ final class TransactionsController
             $skipped = (int)($prepared['stats']['skipped'] ?? 0);
 
             foreach ($importedRows as $r) {
+                if (empty($r['default_import'])) {
+                    continue;
+                }
                 $insert->execute([
                     $r['transaction_date'],
                     $r['description'],
@@ -1132,6 +1142,8 @@ final class TransactionsController
             }
             $notes = implode(' | ', $noteParts);
 
+            $isAutomaticSkip = $skipReason === 'Skipped Payment row';
+            $canImport = $skipReason === '' || $isAutomaticSkip;
             $previewRow = [
                 'import_id'        => $importId,
                 'transaction_date' => $date,
@@ -1142,10 +1154,12 @@ final class TransactionsController
                 'import_category'  => $catName,
                 'mapped_category'  => $mappedCategoryName,
                 'skip_reason'      => $skipReason,
+                'can_import'       => $canImport,
+                'default_import'   => $skipReason === '',
             ];
             $previewRows[] = $previewRow;
 
-            if ($skipReason !== '') {
+            if (!$canImport) {
                 $skipped++;
                 continue;
             }
@@ -1159,7 +1173,12 @@ final class TransactionsController
                 'category_id'      => $categoryId,
                 'import_category'  => $catName,
                 'notes'            => $notes,
+                'default_import'   => $skipReason === '',
             ];
+
+            if ($isAutomaticSkip) {
+                $skipped++;
+            }
         }
 
         return [
@@ -1167,7 +1186,10 @@ final class TransactionsController
             'preview_rows'   => $previewRows,
             'stats'          => [
                 'total'    => count($rows),
-                'imported' => count($rowsToImport),
+                'imported' => count(array_filter(
+                    $rowsToImport,
+                    fn(array $row): bool => !empty($row['default_import'])
+                )),
                 'skipped'  => $skipped,
             ],
         ];
