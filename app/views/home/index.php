@@ -4,9 +4,10 @@
   $prevMonth = $month === 1 ? 12 : $month - 1;
   $nextYear  = $month === 12 ? $year + 1 : $year;
   $nextMonth = $month === 12 ? 1 : $month + 1;
-  $incomeTransactionsUrl = BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&type=income';
-  $expenseTransactionsUrl = BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&type=expense';
-  $allTransactionsUrl = BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month;
+  $transactionRangeQuery = '&start_date=' . urlencode($start) . '&end_date=' . urlencode($end);
+  $incomeTransactionsUrl = BASE_PATH . '/index.php?page=transactions&type=income' . $transactionRangeQuery;
+  $expenseTransactionsUrl = BASE_PATH . '/index.php?page=transactions&type=expense' . $transactionRangeQuery;
+  $allTransactionsUrl = BASE_PATH . '/index.php?page=transactions' . $transactionRangeQuery;
 
   $actualPieRows = array_values(array_filter($categorySpending ?? [], fn($r) => (float)($r['spent'] ?? 0) > 0));
   usort($actualPieRows, fn($a, $b) => (float)$b['spent'] <=> (float)$a['spent']);
@@ -20,7 +21,7 @@
   usort($projectedPieRows, fn($a, $b) => (float)$b['projected_year_end'] <=> (float)$a['projected_year_end']);
   $projectedPieRows = array_slice($projectedPieRows, 0, 10);
 
-  $rowUrl = fn($r) => BASE_PATH . '/index.php?page=transactions&year=' . (int)$year . '&month=' . (int)$month . '&category=' . (int)$r['category_id'];
+  $rowUrl = fn($r) => BASE_PATH . '/index.php?page=transactions&category=' . (int)$r['category_id'] . $transactionRangeQuery;
 
   $actualPieData = [
     'labels' => array_map(fn($r) => (string)$r['category_name'], $actualPieRows),
@@ -138,18 +139,51 @@
   }
 </style>
 
-<!-- Month selector -->
-<div class="d-flex justify-content-between align-items-center mb-4">
+<!-- Dashboard range selector -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
   <h1 class="h4 mb-0">
+    <?php if ($isMonthlyView): ?>
     <a href="<?= BASE_PATH ?>/index.php?page=home&year=<?= $prevYear ?>&month=<?= $prevMonth ?>"
        class="text-decoration-none text-muted fs-5">‹</a>
-    &nbsp;Dashboard &mdash; <?= h(month_name($month)) ?> <?= $year ?>&nbsp;
+    <?php endif; ?>
+    &nbsp;Dashboard &mdash; <?= h($rangeLabel) ?>&nbsp;
+    <?php if ($isMonthlyView): ?>
     <a href="<?= BASE_PATH ?>/index.php?page=home&year=<?= $nextYear ?>&month=<?= $nextMonth ?>"
        class="text-decoration-none text-muted fs-5">›</a>
+    <?php endif; ?>
   </h1>
-  <a href="<?= BASE_PATH ?>/index.php?page=transactions_create" class="btn btn-success btn-sm">
-    <i class="bi bi-plus-circle"></i> Add Transaction
-  </a>
+  <div class="d-flex flex-wrap align-items-end gap-2">
+    <form method="get" action="<?= BASE_PATH ?>/index.php" class="d-flex flex-wrap align-items-end gap-2" id="dashboardRangeForm">
+      <input type="hidden" name="page" value="home">
+      <input type="hidden" name="year" value="<?= (int)$year ?>">
+      <input type="hidden" name="month" value="<?= (int)$month ?>">
+      <div>
+        <label for="dashboardRange" class="form-label small mb-1">Period</label>
+        <select class="form-select form-select-sm" name="range" id="dashboardRange">
+          <option value="month" <?= $range === 'month' ? 'selected' : '' ?>>Month</option>
+          <option value="quarter" <?= $range === 'quarter' ? 'selected' : '' ?>>Current quarter</option>
+          <option value="6months" <?= $range === '6months' ? 'selected' : '' ?>>Last 6 months</option>
+          <option value="ytd" <?= $range === 'ytd' ? 'selected' : '' ?>>Year to date</option>
+          <option value="1year" <?= $range === '1year' ? 'selected' : '' ?>>Last 1 year</option>
+          <option value="2years" <?= $range === '2years' ? 'selected' : '' ?>>Last 2 years</option>
+          <option value="3years" <?= $range === '3years' ? 'selected' : '' ?>>Last 3 years</option>
+          <option value="custom" <?= $range === 'custom' ? 'selected' : '' ?>>Custom dates</option>
+        </select>
+      </div>
+      <div class="dashboard-custom-date <?= $range === 'custom' ? '' : 'd-none' ?>">
+        <label for="dashboardStartDate" class="form-label small mb-1">From</label>
+        <input type="date" class="form-control form-control-sm" id="dashboardStartDate" name="start_date" value="<?= h($start) ?>">
+      </div>
+      <div class="dashboard-custom-date <?= $range === 'custom' ? '' : 'd-none' ?>">
+        <label for="dashboardEndDate" class="form-label small mb-1">To</label>
+        <input type="date" class="form-control form-control-sm" id="dashboardEndDate" name="end_date" value="<?= h($end) ?>">
+      </div>
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Apply</button>
+    </form>
+    <a href="<?= BASE_PATH ?>/index.php?page=transactions_create" class="btn btn-success btn-sm">
+      <i class="bi bi-plus-circle"></i> Add Transaction
+    </a>
+  </div>
 </div>
 
 <!-- ── Top summary cards ───────────────────────────────────────────── -->
@@ -203,11 +237,15 @@
       </div>
       <div class="card-body pb-2">
         <div class="d-flex justify-content-between align-items-center mb-3">
+          <?php if ($isMonthlyView): ?>
           <div class="btn-group btn-group-sm" role="group" aria-label="Pie mode switch">
             <button type="button" class="btn btn-outline-secondary active" data-pie-mode="actual">Actual (Top 10)</button>
             <button type="button" class="btn btn-outline-secondary" data-pie-mode="budget">Assigned (Top 10)</button>
             <button type="button" class="btn btn-outline-secondary" data-pie-mode="projected">Projected (Top 10)</button>
           </div>
+          <?php else: ?>
+          <span class="small text-muted">Actual (Top 10)</span>
+          <?php endif; ?>
           <span id="pieChartTitle" class="small text-muted">Actual Expense Distribution</span>
         </div>
 
@@ -242,13 +280,13 @@
             </span>
             <span class="small <?= $over ? 'text-danger fw-semibold' : 'text-muted' ?>">
               <?= h(money($spent)) ?>
-              <?php if ($budgeted > 0): ?>
+              <?php if ($isMonthlyView && $budgeted > 0): ?>
                 / <?= h(money($budgeted)) ?> assigned
                 <?php if ($over): ?> <span class="badge bg-danger" style="font-size:.6rem">OVER</span><?php endif; ?>
               <?php endif; ?>
             </span>
           </div>
-          <?php if ($budgeted > 0): ?>
+          <?php if ($isMonthlyView && $budgeted > 0): ?>
           <div class="progress" style="height:8px">
             <div class="progress-bar <?= $over ? 'bg-danger' : 'bg-success' ?>"
                  style="width:<?= $pct ?>%;background-color:<?= h($cat['color']) ?> !important;opacity:<?= $over ? '1' : '.8' ?>"></div>
@@ -278,7 +316,7 @@
     <!-- Account balances -->
     <div class="card shadow-sm mb-3">
       <div class="card-header bg-light fw-semibold small text-uppercase text-muted d-flex justify-content-between">
-        Account Balances
+        Account Balances <span class="fw-normal">as of <?= h(date('M j, Y', strtotime($end))) ?></span>
         <a href="<?= BASE_PATH ?>/index.php?page=accounts" class="text-muted small fw-normal">Manage →</a>
       </div>
       <div class="list-group list-group-flush">
@@ -286,7 +324,7 @@
           <div class="list-group-item text-muted small">No accounts. <a href="<?= BASE_PATH ?>/index.php?page=accounts_create">Add one →</a></div>
         <?php endif; ?>
         <?php foreach ($accountBalances as $acc): ?>
-          <a href="<?= BASE_PATH ?>/index.php?page=transactions&account=<?= (int)$acc['account_id'] ?>"
+          <a href="<?= BASE_PATH ?>/index.php?page=transactions&account=<?= (int)$acc['account_id'] ?><?= h($transactionRangeQuery) ?>"
              class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
             <div>
               <div class="fw-semibold small"><?= h($acc['account_name']) ?></div>
@@ -310,7 +348,7 @@
     <?php if ($personSpending): ?>
     <div class="card shadow-sm">
       <div class="card-header bg-light fw-semibold small text-uppercase text-muted">
-        Spending by Person &mdash; <?= h(month_name($month)) ?>
+        Spending by Person &mdash; <?= h($rangeLabel) ?>
       </div>
       <div class="card-body pb-2">
         <?php
@@ -341,7 +379,7 @@
 <div class="card shadow-sm mt-4">
   <div class="card-header bg-light fw-semibold small text-uppercase text-muted d-flex justify-content-between align-items-center">
     Recent Transactions
-    <a href="<?= BASE_PATH ?>/index.php?page=transactions&year=<?= $year ?>&month=<?= $month ?>"
+    <a href="<?= h($allTransactionsUrl) ?>"
        class="text-muted small fw-normal">View all →</a>
   </div>
   <div class="card-body p-0">
@@ -380,6 +418,22 @@
 </div>
 
 <script>
+(function () {
+  var rangeSelect = document.getElementById('dashboardRange');
+  var customFields = document.querySelectorAll('.dashboard-custom-date');
+  if (!rangeSelect) return;
+
+  rangeSelect.addEventListener('change', function () {
+    var isCustom = rangeSelect.value === 'custom';
+    customFields.forEach(function (field) {
+      field.classList.toggle('d-none', !isCustom);
+    });
+    if (!isCustom) {
+      document.getElementById('dashboardRangeForm').submit();
+    }
+  });
+})();
+
 (function () {
   var pieDatasets = {
     actual: <?= json_encode($actualPieData, JSON_UNESCAPED_SLASHES) ?>,

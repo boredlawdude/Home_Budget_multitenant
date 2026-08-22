@@ -21,6 +21,18 @@ final class TransactionsController
 
         $start = sprintf('%04d-%02d-01', $year, $month);
         $end   = date('Y-m-t', strtotime($start));
+        $startInput = trim((string)($_GET['start_date'] ?? ''));
+        $endInput = trim((string)($_GET['end_date'] ?? ''));
+        $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $startInput);
+        $endDate = DateTimeImmutable::createFromFormat('!Y-m-d', $endInput);
+        $customRange = $startDate && $endDate
+            && $startDate->format('Y-m-d') === $startInput
+            && $endDate->format('Y-m-d') === $endInput
+            && $startDate <= $endDate;
+        if ($customRange) {
+            $start = $startInput;
+            $end = $endInput;
+        }
 
         $where  = ['t.transaction_date BETWEEN ? AND ?'];
         $params = [$start, $end];

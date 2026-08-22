@@ -49,6 +49,17 @@
   <div class="card-body py-2">
     <input type="hidden" name="page" value="transactions">
     <div class="row g-2 align-items-end">
+    <?php if (!empty($customRange)): ?>
+      <input type="hidden" name="start_date" value="<?= h($start) ?>">
+      <input type="hidden" name="end_date" value="<?= h($end) ?>">
+      <div class="col-sm-4">
+        <label class="form-label small mb-1">Date range</label>
+        <div class="form-control form-control-sm d-flex justify-content-between align-items-center">
+          <span><?= h(date('M j, Y', strtotime($start))) ?> – <?= h(date('M j, Y', strtotime($end))) ?></span>
+          <a href="<?= BASE_PATH ?>/index.php?page=transactions" class="small text-decoration-none">Clear</a>
+        </div>
+      </div>
+    <?php else: ?>
       <div class="col-sm-2">
         <label class="form-label small mb-1">Year</label>
         <select name="year" class="form-select form-select-sm" onchange="this.form.submit()">
@@ -65,6 +76,7 @@
           <?php endfor; ?>
         </select>
       </div>
+    <?php endif; ?>
       <div class="col-sm-2">
         <label class="form-label small mb-1">Type</label>
         <select name="type" class="form-select form-select-sm" onchange="this.form.submit()">

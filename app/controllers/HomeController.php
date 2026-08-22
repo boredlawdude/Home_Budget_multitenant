@@ -20,8 +20,8 @@ final class HomeController
         $month = (int)($_GET['month'] ?? date('n'));
         $month = max(1, min(12, $month));
 
-        $start = sprintf('%04d-%02d-01', $year, $month);
-        $end   = date('Y-m-t', strtotime($start));
+        [$range, $start, $end, $rangeLabel] = $this->resolveDashboardRange($year, $month);
+        $isMonthlyView = $range === 'month';
         $yearStart = sprintf('%04d-01-01', $year);
 
         // ── Income this month ──────────────────────────────────────────
@@ -114,13 +114,14 @@ final class HomeController
         }
         unset($cat);
 
-        $categorySpending = array_values(array_filter($categorySpending, function (array $cat): bool {
+        $categorySpending = array_values(array_filter($categorySpending, function (array $cat) use ($isMonthlyView): bool {
             $name = strtolower(trim((string)($cat['category_name'] ?? '')));
             if ($name !== '' && (str_contains($name, 'transfer') || str_contains($name, 'transfers'))) {
                 return false;
             }
 
-            return (float)($cat['spent'] ?? 0) > 0 || (float)($cat['budgeted'] ?? 0) > 0;
+            return (float)($cat['spent'] ?? 0) > 0
+                || ($isMonthlyView && (float)($cat['budgeted'] ?? 0) > 0);
         }));
 
         // ── Spending by person ─────────────────────────────────────────
@@ -159,12 +160,14 @@ final class HomeController
                    COALESCE(SUM(CASE WHEN t.type = 'transfer' AND t.to_account_id = a.account_id THEN t.amount ELSE 0 END), 0) AS transfer_in
               FROM accounts a
          LEFT JOIN users u   ON u.user_id   = a.owner_user_id
-         LEFT JOIN transactions t ON t.account_id = a.account_id OR t.to_account_id = a.account_id
+         LEFT JOIN transactions t
+                ON (t.account_id = a.account_id OR t.to_account_id = a.account_id)
+               AND t.transaction_date <= ?
              WHERE a.is_active = 1
              GROUP BY a.account_id, a.account_name, a.account_type, a.owner_type, a.starting_balance, u.full_name, u.color
              ORDER BY a.sort_order ASC, a.account_name ASC
         ");
-        $acctStmt->execute();
+        $acctStmt->execute([$end]);
         $accountBalances = $acctStmt->fetchAll();
         foreach ($accountBalances as &$acc) {
             $acc['balance'] = (float)$acc['starting_balance']
@@ -187,15 +190,77 @@ final class HomeController
               JOIN accounts a ON a.account_id = t.account_id
          LEFT JOIN categories c ON c.category_id = t.category_id
          LEFT JOIN users u ON u.user_id = t.paid_by_user_id
+             WHERE t.transaction_date BETWEEN ? AND ?
              ORDER BY t.transaction_date DESC, t.transaction_id DESC
              LIMIT 10
         ");
-        $recentStmt->execute();
+        $recentStmt->execute([$start, $end]);
         $recentTransactions = $recentStmt->fetchAll();
 
         $net = $totalIncome - $totalExpenses;
         $pageTitle = 'Dashboard';
         require APP_ROOT . '/app/views/home/index.php';
+    }
+
+    private function resolveDashboardRange(int &$year, int &$month): array
+    {
+        $allowed = ['month', 'quarter', '6months', 'ytd', '1year', '2years', '3years', 'custom'];
+        $range = strtolower(trim((string)($_GET['range'] ?? 'month')));
+        if (!in_array($range, $allowed, true)) {
+            $range = 'month';
+        }
+
+        if ($range === 'month') {
+            $start = sprintf('%04d-%02d-01', $year, $month);
+            $end = date('Y-m-t', strtotime($start));
+            return [$range, $start, $end, month_name($month) . ' ' . $year];
+        }
+
+        $today = new DateTimeImmutable('today');
+        $endDate = $today;
+
+        if ($range === 'custom') {
+            $startInput = trim((string)($_GET['start_date'] ?? ''));
+            $endInput = trim((string)($_GET['end_date'] ?? ''));
+            $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $startInput);
+            $customEnd = DateTimeImmutable::createFromFormat('!Y-m-d', $endInput);
+            $startValid = $startDate && $startDate->format('Y-m-d') === $startInput;
+            $endValid = $customEnd && $customEnd->format('Y-m-d') === $endInput;
+
+            if ($startValid && $endValid && $startDate <= $customEnd) {
+                $endDate = $customEnd;
+            } else {
+                $range = 'month';
+                $start = sprintf('%04d-%02d-01', $year, $month);
+                $end = date('Y-m-t', strtotime($start));
+                return [$range, $start, $end, month_name($month) . ' ' . $year];
+            }
+        } elseif ($range === 'quarter') {
+            $quarterStartMonth = ((int)floor(((int)$today->format('n') - 1) / 3) * 3) + 1;
+            $startDate = $today->setDate((int)$today->format('Y'), $quarterStartMonth, 1);
+        } elseif ($range === 'ytd') {
+            $startDate = $today->setDate((int)$today->format('Y'), 1, 1);
+        } else {
+            $months = ['6months' => 5, '1year' => 11, '2years' => 23, '3years' => 35][$range];
+            $startDate = $today->modify('first day of this month')->modify('-' . $months . ' months');
+        }
+
+        $start = $startDate->format('Y-m-d');
+        $end = $endDate->format('Y-m-d');
+        $year = (int)$endDate->format('Y');
+        $month = (int)$endDate->format('n');
+
+        $labels = [
+            'quarter' => 'Current Quarter',
+            '6months' => 'Last 6 Months',
+            'ytd' => 'Year to Date',
+            '1year' => 'Last 1 Year',
+            '2years' => 'Last 2 Years',
+            '3years' => 'Last 3 Years',
+            'custom' => date('M j, Y', strtotime($start)) . ' – ' . date('M j, Y', strtotime($end)),
+        ];
+
+        return [$range, $start, $end, $labels[$range]];
     }
 
     public function instructions(): void
