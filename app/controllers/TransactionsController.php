@@ -35,6 +35,9 @@ final class TransactionsController
                    a.account_name,
                    c.category_name,
                    c.color AS category_color,
+                   c.category_type,
+                   COALESCE(c.exclude_from_income, 0) AS exclude_from_income,
+                   COALESCE(c.exclude_from_expense, 0) AS exclude_from_expense,
                    u.full_name AS paid_by_name,
                    u.color     AS paid_by_color
               FROM transactions t
@@ -48,8 +51,25 @@ final class TransactionsController
         $stmt->execute($params);
         $transactions = $stmt->fetchAll();
 
-        $totalIncome   = array_sum(array_map(fn($t) => $t['type'] === 'income'   ? (float)$t['amount'] : 0, $transactions));
-        $totalExpenses = array_sum(array_map(fn($t) => $t['type'] === 'expense'  ? (float)$t['amount'] : 0, $transactions));
+        // Keep the summary cards consistent with the Dashboard. Transactions in
+        // categories marked for exclusion remain visible in the table, but do not
+        // count toward income, expenses, or net.
+        $totalIncome = array_sum(array_map(
+            fn($t) => $t['type'] === 'income'
+                && ($t['category_type'] ?? '') === 'income'
+                && (int)($t['exclude_from_income'] ?? 0) === 0
+                    ? (float)$t['amount']
+                    : 0,
+            $transactions
+        ));
+        $totalExpenses = array_sum(array_map(
+            fn($t) => $t['type'] === 'expense'
+                && ($t['category_type'] ?? '') === 'expense'
+                && (int)($t['exclude_from_expense'] ?? 0) === 0
+                    ? (float)$t['amount']
+                    : 0,
+            $transactions
+        ));
 
         $allAccounts   = $this->allActiveAccounts();
         $allCategories = $this->allActiveCategories();
